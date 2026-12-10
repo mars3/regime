@@ -49,6 +49,7 @@ regime is a project board for an architecture studio: boards, cards, deadlines, 
 | `index.html` | готовое приложение (собирается из `src/`, в репозитории хранится собранная версия) |
 | `src/app.html` | исходник: разметка, стили Liquid Glass, весь JS |
 | `src/seed.json` | демо-данные бюро |
+| `src/fonts/` | шрифт интерфейса (встраивается в `index.html`, работает без сети) |
 | `src/config.json` | адрес проекта Supabase и **публичный** ключ |
 | `build.py` | сборка `index.html` |
 | `supabase/migrations/` | схема базы: профили, состояние пользователя, RLS, регистрация |
@@ -113,6 +114,8 @@ npm run test:live       # плюс регистрация и вход на на�
 ```
 
 Правьте `src/app.html`, затем пересоберите `index.html` и закоммитьте его. CI проверяет, что он актуален.
+
+**Шрифт.** Интерфейс набран шрифтом **Play** (SIL Open Font License, `src/fonts/OFL.txt`). Это свободный аналог Eurostile с кириллицей и казахскими буквами. Файлы встраиваются в `index.html` при сборке, поэтому шрифт одинаков на любом устройстве, офлайн и в песочницах. Сам Eurostile коммерческий (Monotype), без веб-лицензии его выкладывать нельзя. Если лицензия есть, положите `.woff2` в `src/fonts/`, поправьте `url()` в `src/fonts/fonts.css` (имя `Regime` не меняйте) и пересоберите.
 
 **ИИ.** Подключается функцией `window.REGIME_AI = async ({ question, today, sources }) => ({ ok: true, text })`. Без неё панель находит подходящие карточки сама.
 
