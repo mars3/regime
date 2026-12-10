@@ -197,6 +197,15 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .badge.late{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:transparent}
 .newboard{display:grid;gap:10px;padding:16px;border-radius:var(--r-lg);align-content:start}
 .newboard .seg{justify-self:start;flex-wrap:wrap}
+.kinds{display:grid;gap:8px}
+.kind{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;text-align:left;padding:12px 14px;border-radius:var(--r-md);
+  background:var(--glass-lite);border:1px solid var(--glass-border);transition:background .18s,border-color .18s}
+.kind > span{display:grid;gap:4px}.kind b{font-size:15px}
+.kind-hint{font-size:13px;line-height:1.45;color:var(--muted)}
+.kind-dot{width:18px;height:18px;margin-top:1px;border-radius:50%;border:2px solid var(--glass-border);box-shadow:inset 0 0 0 3px transparent;transition:all .18s}
+.kind[aria-checked="true"]{background:var(--glass-strong);border-color:rgba(240,70,79,.55);box-shadow:inset 0 1px 0 var(--edge)}
+.kind[aria-checked="true"] .kind-dot{border-color:var(--tint);background:var(--tint);box-shadow:inset 0 0 0 3px var(--bg)}
+.kind[aria-checked="true"] .kind-hint{color:var(--text)}
 .people{display:flex;flex-wrap:wrap;gap:10px}
 .rank{padding:6px;display:grid;gap:2px;border-radius:var(--r-lg)}
 .rank li{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 7.5em;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md)}
@@ -483,7 +492,12 @@ function kpi(space) {
 }
 const myPts = (space) => Math.round(kpi(space)[S.meId]?.pts || 0);
 const SPACES = [['team', 'Бюро'], ['personal', 'Личное']];
-const KINDS = [['project', 'Стадия П'], ['street', 'Улица'], ['notes', 'Заметки']];
+const KINDS = [['project', 'Проект здания'], ['street', 'Благоустройство'], ['notes', 'Заметки']];
+const KIND_HINT = {
+  project: 'Задачи по объекту: планировки, конструктив, инженерия, согласования с заказчиком.',
+  street: 'Улица или площадь: заметили на месте → нашли решение → внесли в альбом.',
+  notes: 'Личные идеи, нормы и материалы. Связи между заметками — в режиме «Созвездия».',
+};
 const VIEWS = [['kanban', 'Доска'], ['list', 'Список'], ['calendar', 'Календарь'], ['gantt', 'Гант'],
   ['canvas', 'Холст'], ['stars', 'Созвездия'], ['volume', 'Модель'], ['site', 'Карта']];
 const PRIO = { low: 'низкий', normal: 'обычный', high: 'высокий', critical: 'критический' };
@@ -975,9 +989,10 @@ function homeBody() {
       <li><form class="newboard glass" data-form="new-board">
         <h3 style="font-size:17px">Новая доска</h3>
         <input class="field" id="nb-title" name="title" placeholder="Название" aria-label="Название доски" required maxlength="120">
-        <div class="seg" role="radiogroup" aria-label="Шаблон">${KINDS.map(([k, n]) =>
-          `<button type="button" role="radio" data-act="new-kind" data-id="${k}" aria-pressed="${ui.newKind === k}" aria-checked="${ui.newKind === k}">${n}</button>`).join('')}</div>
-        <p class="xs muted">Колонки: ${COLUMNS[ui.newKind].join(' → ')}</p>
+        <div class="kinds" role="radiogroup" aria-label="Шаблон">${KINDS.map(([k, n]) =>
+          `<button type="button" class="kind" role="radio" data-act="new-kind" data-id="${k}" aria-checked="${ui.newKind === k}">
+            <i class="kind-dot" aria-hidden="true"></i><span><b>${n}</b><span class="kind-hint">${KIND_HINT[k]}</span>
+            <span class="xs muted">Колонки: ${COLUMNS[k].join(' → ')}</span></span></button>`).join('')}</div>
         <button class="btn primary" type="submit">${icon('plus')} Создать</button>
       </form></li>
     </ul></section>
