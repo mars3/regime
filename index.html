@@ -603,6 +603,31 @@ html[data-theme="soft"] .g-bar.late{background:linear-gradient(180deg,var(--tint
 html[data-theme="soft"] .rank li:first-child .place{color:var(--danger-text)}
 html[data-theme="soft"] .ava{box-shadow:3px 3px 7px var(--sh-d),-2px -2px 6px var(--sh-l)}
 html[data-theme="soft"] .skip{background:var(--sf-hi)}
+.sheet.chat{z-index:56}
+.scrim.chat-scrim{z-index:55}
+.chat .sheet-top h2{font-size:18px;font-family:var(--font-display);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.chat-body>[data-scroll]{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.chat-people{list-style:none;margin:0;padding:6px 10px 16px;display:grid;gap:2px;align-content:start}
+.chat-person{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:var(--r-md);text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.chat-person:active{background:var(--glass-lite)}
+@media (hover:hover) and (pointer:fine){.chat-person:hover{background:var(--glass-lite)}}
+.cp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.count{min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;font-size:11.5px;font-weight:700;font-style:normal;background:var(--tint);color:var(--on-tint);font-variant-numeric:tabular-nums;flex:none}
+.mi .count{margin-left:auto}
+.chat-log{list-style:none;margin:0;padding:8px 14px 12px;display:flex;flex-direction:column;gap:6px}
+.chat-day{align-self:center;font-size:11.5px;color:var(--faint);padding:8px 0 2px}
+.msg{max-width:82%;align-self:flex-start;padding:8px 12px 6px;border-radius:16px 16px 16px 6px;background:var(--glass-lite);border:1px solid var(--glass-border)}
+.msg.mine{align-self:flex-end;border-radius:16px 16px 6px 16px;background:var(--tint-soft);border-color:transparent}
+.msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg time{display:block;margin-top:2px;font-size:11px;color:var(--faint);text-align:right;font-variant-numeric:tabular-nums}
+.chat-empty{padding:24px 18px;display:flex;gap:8px;align-items:center}
+.chat-form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--glass-border)}
+.chat-form textarea{flex:1;resize:none;min-height:44px;max-height:140px;line-height:1.35}
+.brand{position:relative}
+.udot{position:absolute;top:-3px;left:22px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--tint);color:var(--on-tint);font-size:10px;font-weight:700;font-style:normal;display:grid;place-items:center;line-height:1;pointer-events:none}
+.udot[hidden]{display:none}
+@media (max-width:640px){.sheet.chat{height:85dvh}}
 @media (pointer:coarse){input:not(.title),textarea,select,.toolbar .search input,.toolbar select.field{font-size:16px}}
 </style>
 </head>
@@ -706,6 +731,7 @@ const ICONS = {
   chat: '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>',
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  send: '<path d="M4.5 12 20 4.5 15.5 20l-3.5-6.5L4.5 12z"/><path d="m12 13.5 8-9"/>',
   left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
 };
 const icon = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -759,7 +785,8 @@ function persist() {
 function save() { rec.changedAt = Date.now(); if (!saveTimer) saveTimer = setTimeout(persist, 200); push(); }
 const flush = () => { if (saveTimer) persist(); if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; pushNow(true); } };
 addEventListener('pagehide', flush);
-addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) pull(); });
+addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) { pull(); chatPoll(); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'chat-in') { chat.draft = e.target.value; fitChatInput(e.target); } });
 addEventListener('storage', (e) => { // синхронизация вкладок
   if (e.key === localKey()) { S = load(); render(); }
   if (e.key === 'regime-session') { session = (() => { try { return JSON.parse(e.newValue); } catch { return null; } })(); S = load(); render(); }
@@ -859,6 +886,97 @@ async function loadPeople() {
     if (added || S.people.length !== before) { persist(); render(); }
   } catch { /* нет сети — список обновится при следующей синхронизации */ }
 }
+
+/* ───────────── Сообщения ───────────── */
+// Личная переписка между пользователями. Сервер (таблица messages) отдаёт каждому только его диалоги.
+// Новые сообщения подтягиваются опросом: раз в 4 с, пока чат открыт, и раз в 20 с в фоне.
+const chat = { open: false, with: null, msgs: [], loaded: false, unread: {}, known: null, draft: '', sending: false, timer: 0, polling: false };
+const myUid = () => session?.user.id;
+const chatPeople = () => S.people.filter((p) => p.id.startsWith('u-') && p.id !== `u-${myUid()}`);
+const unreadTotal = () => Object.values(chat.unread).reduce((a, n) => a + n, 0);
+const fmtClock = (t) => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+function chatReset() { clearTimeout(chat.timer); Object.assign(chat, { open: false, with: null, msgs: [], loaded: false, unread: {}, known: null, draft: '', timer: 0 }); }
+async function chatPoll() {
+  clearTimeout(chat.timer); chat.timer = 0;
+  if (!session || chat.polling) return;
+  chat.polling = true;
+  try {
+    if (!document.hidden) {
+      const me = myUid();
+      const rows = await sb(`/rest/v1/messages?select=from_id&to_id=eq.${me}&read_at=is.null&limit=500`);
+      const un = {}; for (const m of rows || []) un[m.from_id] = (un[m.from_id] || 0) + 1;
+      if (chat.open && chat.with) delete un[chat.with];
+      if (chat.known) {
+        const from = Object.keys(un).find((k) => un[k] > (chat.known[k] || 0));
+        if (from) toast(`Новое сообщение от @${person(`u-${from}`)?.name || 'пользователя'}`);
+      }
+      const changed = JSON.stringify(un) !== JSON.stringify(chat.unread);
+      chat.known = un; chat.unread = un;
+      if (chat.open && chat.with) await chatLoad();
+      if (changed) chatPaint();
+    }
+  } catch { /* нет сети — попробуем в следующий раз */ }
+  finally {
+    chat.polling = false;
+    if (session) chat.timer = setTimeout(chatPoll, chat.open ? 4000 : 20000);
+  }
+}
+async function chatLoad() {
+  const me = myUid(), w = chat.with; if (!w) return;
+  const rows = await sb(`/rest/v1/messages?select=id,from_id,body,created_at,read_at&or=(and(from_id.eq.${me},to_id.eq.${w}),and(from_id.eq.${w},to_id.eq.${me}))&order=id.desc&limit=200`);
+  if (chat.with !== w) return;
+  const list = (rows || []).reverse();
+  const fresh = !chat.loaded || list.length !== chat.msgs.length || list.some((m, i) => m.id !== chat.msgs[i]?.id || m.read_at !== chat.msgs[i]?.read_at);
+  chat.msgs = list; chat.loaded = true;
+  if (list.some((m) => m.from_id === w && !m.read_at)) {
+    sb(`/rest/v1/messages?to_id=eq.${me}&from_id=eq.${w}&read_at=is.null`, { method: 'PATCH', body: { read_at: new Date().toISOString() } }).catch(() => {});
+  }
+  if (fresh) chatPaint();
+}
+const chatToEnd = () => { const l = document.querySelector('.chat-log'); if (l) l.scrollTop = l.scrollHeight; };
+/** Обновить счётчик на иконке и содержимое открытого чата, не трогая поле ввода. */
+function chatPaint() {
+  const n = unreadTotal(), dot = document.getElementById('udot');
+  if (dot) { dot.hidden = !n; dot.textContent = n > 9 ? '9+' : String(n || ''); }
+  if (!document.getElementById('chat-body')) return;
+  const log = document.querySelector('.chat-log'), atEnd = !log || log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  refresh('chat-body');
+  if (atEnd) chatToEnd();
+}
+function chatBodyHTML() {
+  if (!chat.with) {
+    const ps = chatPeople().sort((a, b) => (chat.unread[b.id.slice(2)] || 0) - (chat.unread[a.id.slice(2)] || 0) || a.name.localeCompare(b.name, 'ru'));
+    if (!ps.length) return '<p class="muted chat-empty">Других пользователей пока нет. Когда кто-то зарегистрируется, он появится здесь.</p>';
+    return `<ul class="chat-people" data-scroll="chat-people">${ps.map((p) => {
+      const n = chat.unread[p.id.slice(2)] || 0;
+      return `<li><button class="chat-person" type="button" data-act="chat-with" data-id="${esc(p.id.slice(2))}"><span class="ava" style="--h:${hue(p.id)}" aria-hidden="true">${esc(p.initials)}</span><span class="cp-name">@${esc(p.name)}</span>${n ? `<span class="count">${n}<span class="sr"> непрочитанных</span></span>` : ''}</button></li>`;
+    }).join('')}</ul>`;
+  }
+  if (!chat.loaded) return '<p class="muted chat-empty"><span class="spin" aria-hidden="true"></span> Загружаю переписку…</p>';
+  if (!chat.msgs.length) return '<p class="muted chat-empty">Сообщений пока нет — напишите первым.</p>';
+  const me = myUid(), lastMine = chat.msgs.findLast((m) => m.from_id === me)?.id;
+  let day = '';
+  return `<ol class="chat-log" data-scroll="chat-log" role="log" aria-label="Переписка">${chat.msgs.map((m) => {
+    const d = iso(new Date(m.created_at)), mine = m.from_id === me;
+    const sep = d !== day ? `<li class="chat-day">${d === iso() ? 'Сегодня' : fmtDate(d)}</li>` : ''; day = d;
+    const st = mine && m.id === lastMine ? (m.read_at ? ' · прочитано' : ' · отправлено') : '';
+    return `${sep}<li class="msg${mine ? ' mine' : ''}"><span class="sr">${mine ? 'Вы' : `@${esc(person(`u-${m.from_id}`)?.name || '')}`}: </span><p>${esc(m.body)}</p><time datetime="${esc(m.created_at)}">${fmtClock(m.created_at)}${st}</time></li>`;
+  }).join('')}</ol>`;
+}
+function chatHTML() {
+  const p = chat.with ? person(`u-${chat.with}`) : null;
+  return `<div class="scrim chat-scrim" data-act="chat-close" data-enter="chat-scrim"></div>
+  <section class="sheet chat glass" data-enter="chat" role="dialog" aria-modal="true" aria-labelledby="chat-h" tabindex="-1">
+    <div class="sheet-top">${chat.with ? `<button class="btn ghost icon" type="button" data-act="chat-back" aria-label="Ко всем диалогам">${icon('left')}</button>` : ''}
+      <h2 id="chat-h">${chat.with ? `@${esc(p?.name || 'пользователь')}` : 'Сообщения'}</h2>
+      <button class="btn ghost icon" style="margin-left:auto" type="button" data-act="chat-close" aria-label="Закрыть сообщения">${icon('close')}</button></div>
+    <div class="chat-body" id="chat-body">${chatBodyHTML()}</div>
+    ${chat.with ? `<form class="chat-form" data-form="chat-send" novalidate><label class="sr" for="chat-in">Сообщение для @${esc(p?.name || '')}</label>
+      <textarea class="field" id="chat-in" name="v" rows="1" maxlength="2000" enterkeyhint="send" placeholder="Сообщение…">${esc(chat.draft)}</textarea>
+      <button class="btn primary icon" type="submit" aria-label="Отправить">${icon('send')}</button></form>` : ''}
+  </section>`;
+}
+function fitChatInput(t = document.getElementById('chat-in')) { if (t) { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 140)}px`; } }
 /** Владелец аккаунта — участник бюро: им подписываются сообщения и на него можно назначать карточки. */
 function ensureMe() {
   if (!session) return;
@@ -883,14 +1001,14 @@ async function signIn(nick, password) {
   if (!readRec(localKey())) { S = guest; rec = { changedAt: 0, syncedAt: '' }; }
   ui.auth = null; store.del('regime-guest');
   ensureMe(); persist(); render();
-  pull(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
+  pull(); chatPoll(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
 }
 async function signUp(nick, password) {
   await sb('/rest/v1/rpc/register', { method: 'POST', auth: false, body: { p_nick: normNick(nick), p_password: password } });
   await signIn(nick, password);
 }
 function signedOut(msg) {
-  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle';
+  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset();
   S = load(); ui.auth = 'login'; go('#/', true); if (msg) toast(msg);
 }
 async function signOut() {
@@ -1036,10 +1154,11 @@ function renderUnsafe() {
     }
   }
   if (ui.settings && !ui.auth) $app.insertAdjacentHTML('beforeend', settingsHTML());
-  putScroll($app, scroll); putFocus(focus); fitTitle(); motion();
+  if (chat.open && session && !ui.auth) $app.insertAdjacentHTML('beforeend', chatHTML());
+  putScroll($app, scroll); putFocus(focus); fitTitle(); fitChatInput(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
 }
-const REGIONS = { view: () => viewHTML(), side: () => sideHTML(), 'home-body': () => homeBody(), meter: () => meterHTML() };
+const REGIONS = { 'chat-body': () => chatBodyHTML(), view: () => viewHTML(), side: () => sideHTML(), 'home-body': () => homeBody(), meter: () => meterHTML() };
 /** Название карточки — textarea, растёт по тексту. */
 function fitTitle(t = document.getElementById('cf-title')) {
   if (!t) return;
@@ -1203,7 +1322,7 @@ function toast(msg, ms = /^Ошибка/.test(msg) ? 8000 : 2600) {
 /* ═════════════ Shell ═════════════ */
 function topBar() {
   return `<button class="skip" type="button" data-act="skip">К содержимому</button><header class="top"><div class="top-in glass">
-    <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню regime"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span></button>
+    <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню regime${unreadTotal() ? `, непрочитанных сообщений: ${unreadTotal()}` : ''}"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span><i class="udot" id="udot" aria-hidden="true" ${unreadTotal() ? '' : 'hidden'}>${unreadTotal() > 9 ? '9+' : unreadTotal() || ''}</i></button>
     <nav class="seg" aria-label="Пространство">${SPACES.map(([id, n]) =>
       `<button type="button" data-act="space" data-id="${id}" aria-pressed="${S.space === id}">${n}</button>`).join('')}</nav>
     <div class="meter" id="meter">${meterHTML()}</div>
@@ -1217,6 +1336,7 @@ function menuHTML() {
     ${item('menu-home', 'grid', 'Все доски', `aria-current="${!ctx}"`)}
     ${ctx ? `<p class="mh">${esc(ctx.b.title)}</p>${VIEWS.map(([k, n]) => item('view', k, n, `data-id="${k}" aria-current="${ctx.view === k}"`)).join('')}` : ''}
     <hr>
+    ${session ? item('chat', 'chat', `Сообщения${unreadTotal() ? `</span><span class="count">${unreadTotal()}` : ''}`) : ''}
     ${item('settings', 'sliders', 'Настройки')}
     ${session ? item('account', 'user', `@${esc(session.nick)} · выйти`) : item('login', 'user', 'Войти')}
   </nav>`;
@@ -1717,12 +1837,19 @@ const CLICK = {
   settings: () => { ui.menu = false; ui.settings = true; render(); document.querySelector(`#th-${themeNow()}`)?.focus(); },
   'settings-close': () => { leave('.settings, .scrim[data-enter="set-scrim"]', 200); ui.settings = false; render(); document.querySelector('.brand')?.focus({ preventScroll: true }); },
   theme: (el) => setTheme(el.dataset.id),
+  chat: () => { ui.menu = false; chat.open = true; chat.with = null; render(); document.querySelector('.chat .chat-person, .chat')?.focus(); chatPoll(); loadPeople(); },
+  'chat-close': () => { leave('.chat, .chat-scrim', 260); Object.assign(chat, { open: false, with: null, msgs: [], loaded: false }); render(); document.querySelector('.brand')?.focus({ preventScroll: true }); chatPoll(); },
+  'chat-with': (el) => {
+    Object.assign(chat, { with: el.dataset.id, msgs: [], loaded: false, draft: '' }); delete chat.unread[chat.with];
+    render(); document.getElementById('chat-in')?.focus(); chatLoad().catch(() => {}); chatPaint();
+  },
+  'chat-back': () => { Object.assign(chat, { with: null, msgs: [], loaded: false }); render(); document.querySelector('.chat-person')?.focus(); chatPoll(); },
   menu: (el) => { ui.menuFrom = el.classList.contains('view-now') ? '.view-now' : '.brand'; ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
   'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },
   'menu-home': () => { ui.menu = false; go('#/'); },
   'open-card': (el) => { openCard(el.dataset.id); document.querySelector('.sheet')?.focus({ preventScroll: true }); },
   skip: () => document.getElementById('main')?.focus(),
-  'close-card': () => { leave('.scrim[data-enter], .sheet', 280); setView(ctx.view, ''); },
+  'close-card': () => { leave('.scrim[data-enter="sheet-scrim"], .sheet:not(.chat)', 280); setView(ctx.view, ''); },
   'new-card': (el) => newCard(el.dataset.c),
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
   'toggle-side': () => {
@@ -1766,6 +1893,17 @@ const SUBMIT = {
     try { await (up ? signUp : signIn)(n, pw); a.busy = false; ui.authForm = { nick: '', err: '', busy: false }; toast(up ? `Аккаунт @${n} создан` : `Добро пожаловать, @${n}`); }
     catch (e) { a.busy = false; a.err = e.message; if (ui.auth) { render(); document.getElementById('au-pw')?.focus(); } }
   },
+  'chat-send': async (f) => {
+    const body = f.v.value.trim(), w = chat.with; if (!body || chat.sending || !w) return;
+    chat.sending = true;
+    try {
+      const r = await sb('/rest/v1/messages?select=id,from_id,body,created_at,read_at', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { to_id: w, body } });
+      if (chat.with === w && r?.[0]) { chat.msgs.push(r[0]); chat.loaded = true; }
+      chat.draft = ''; const inp = document.getElementById('chat-in'); if (inp) { inp.value = ''; fitChatInput(inp); }
+      chatPaint(); chatToEnd();
+    } catch (e) { toast(e.code === 'too_many_messages' ? 'Слишком много сообщений подряд. Подождите минуту' : `Ошибка: сообщение не отправлено — ${e.message}`); }
+    finally { chat.sending = false; }
+  },
   'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board')); go(href(id)); },
   'add-column': (f) => commit(() => A.addColumn(ctx.b, f.title.value), 'view'),
   'add-check': (f) => commit(() => { A.addCheck(curCard(), f.v.value); touch(ctx.b); }),
@@ -1797,6 +1935,7 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('keydown', (e) => { // Enter в форме без кнопки отправки
   const t = e.target;
+  if (t.id === 'chat-in' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); runSubmit(t.form); return; }
   if (e.key !== 'Enter' || e.isComposing || t.tagName !== 'INPUT' || !t.form?.dataset.form || t.form.querySelector('button[type=submit]')) return;
   e.preventDefault(); runSubmit(t.form);
 });
@@ -1836,12 +1975,13 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
     if (ui.settings) { CLICK['settings-close'](); return; }
+    if (chat.open) { CLICK[chat.with ? 'chat-back' : 'chat-close'](); return; }
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
     if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
     if (ui.sideOpen) { CLICK['toggle-side'](); document.querySelector('[data-act=toggle-side]')?.focus(); return; }
   }
   if (e.key === 'Tab') { // фокус не уходит из открытого модального окна
-    const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.settings:not(.out)') || document.querySelector('.sheet:not(.out)');
+    const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.settings:not(.out)') || document.querySelector('.chat:not(.out)') || document.querySelector('.sheet:not(.out)');
     if (m) {
       const f = [...m.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent);
       const first = f[0], last = f[f.length - 1];
@@ -1947,7 +2087,7 @@ ui.authForm = { nick: '', err: '', busy: false };
 ui.auth = session || store.get('regime-guest') ? null : 'login';
 if (session) ensureMe();
 render();
-if (session) pull();
+if (session) { pull(); chatPoll(); }
 </script>
 </body>
 </html>
