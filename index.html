@@ -852,7 +852,11 @@ async function loadPeople() {
       if (!r.nick || S.people.some((p) => p.id === id)) continue;
       S.people.push({ id, name: r.nick, title: 'участник', initials: r.nick.slice(0, 2).toUpperCase() }); added = true;
     }
-    if (added) { persist(); render(); }
+    // удалённые аккаунты убираем из списка, если на них ничего не назначено
+    const alive = new Set((rows || []).map((r) => `u-${r.id}`)), used = JSON.stringify(S.boards);
+    const before = S.people.length;
+    S.people = S.people.filter((p) => !p.id.startsWith('u-') || p.id === S.meId || alive.has(p.id) || used.includes(`"${p.id}"`));
+    if (added || S.people.length !== before) { persist(); render(); }
   } catch { /* нет сети — список обновится при следующей синхронизации */ }
 }
 /** Владелец аккаунта — участник бюро: им подписываются сообщения и на него можно назначать карточки. */
