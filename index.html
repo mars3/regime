@@ -177,7 +177,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 /* Segmented control */
 .seg{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:var(--glass-lite);border:1px solid var(--glass-border);box-shadow:inset 0 1px 3px rgba(0,0,0,.06)}
 .seg button{min-height:36px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:560;color:var(--muted);transition:background .2s var(--ease),color .2s,box-shadow .2s}
-.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--glass-strong);color:var(--text);box-shadow:inset 0 1px 0 var(--edge),0 3px 10px -3px rgba(0,0,0,.22)}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.seg button[aria-checked="true"]{background:var(--glass-strong);color:var(--text);box-shadow:inset 0 1px 0 var(--edge),0 3px 10px -3px rgba(0,0,0,.22)}
 
 /* ───────────── Top bar ───────────── */
 .top{position:sticky;top:0;z-index:30;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
@@ -585,7 +585,7 @@ html[data-theme="soft"] :is(.btn:not(.primary):not(.ghost),.chip):active{box-sha
 @media (hover:hover) and (pointer:fine){html[data-theme="soft"] .btn:not(.primary):not(.ghost):hover{background:var(--sf-hi)}}
 html[data-theme="soft"] .btn.primary{border-color:transparent;background:linear-gradient(180deg,#e2483c,#c22a22);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),5px 5px 12px var(--sh-d),-4px -4px 10px var(--sh-l)}
 html[data-theme="soft"] .chip[aria-pressed="true"]{background:var(--tint);color:#fff;box-shadow:var(--in)}
-html[data-theme="soft"] :is(.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.seg-pill){background:linear-gradient(145deg,var(--sf-hi),var(--sf));box-shadow:var(--raise)}
+html[data-theme="soft"] :is(.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.seg button[aria-checked="true"],.seg-pill){background:linear-gradient(145deg,var(--sf-hi),var(--sf));box-shadow:var(--raise)}
 html[data-theme="soft"] .seg.pilled button[aria-pressed="true"],html[data-theme="soft"] .seg.pilled button[aria-selected="true"]{background:transparent;box-shadow:none}
 html[data-theme="soft"] .badge.late{background:rgba(217,58,50,.1);box-shadow:none}
 /* поверх всего */
@@ -631,6 +631,69 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .be-form{display:grid;gap:14px}
 .be-form textarea{resize:vertical;min-height:84px}
 .be-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.pc-link{margin-top:14px}
+.pc-title{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
+.pc-sum{margin:10px 0 18px;color:var(--muted);font-size:14.5px}
+.pc-sum b{color:var(--text);font-variant-numeric:tabular-nums}
+.pc-tools,.pc-calc{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px;padding:14px 16px;border-radius:var(--r-lg);margin-bottom:14px}
+.pc-norm{min-width:150px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.pc-print{margin-left:auto}
+.pc-calc{align-items:center}
+.pc-range{display:flex;flex-wrap:wrap;gap:12px}
+.pc-out{display:flex;flex-wrap:wrap;gap:8px 22px;flex:1;min-width:240px}
+.pc-out div{display:grid}
+.pc-out b{font-size:22px;font-family:var(--font-display);font-variant-numeric:tabular-nums;line-height:1.1}
+.pc-out span{font-size:12px;color:var(--muted)}
+.pc-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:14px}
+.pc-month{padding:14px 12px 10px;border-radius:var(--r-lg)}
+.pc-month h3{font-size:15.5px;margin:0 4px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pc-month h3 small{color:var(--muted);font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.pc-t{min-width:0;table-layout:fixed;font-size:12.5px}
+.pc-t th{padding:2px 0 4px;text-align:center;font-size:10.5px;border:0;color:var(--faint)}
+.pc-t td{padding:1px;border:0;text-align:center}
+.pc-t .wk{width:24px;font-size:10px;color:var(--faint)}
+@media (hover:hover) and (pointer:fine){.pc-t tbody tr:hover{background:none}}
+.pc-d{display:grid;place-items:center;width:100%;min-height:30px;border-radius:9px;border:1px solid transparent;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;position:relative;padding:0}
+.pc-d.t-weekend,.pc-d.t-uoff{color:var(--danger-text)}
+.pc-d.t-holiday{background:color-mix(in srgb,var(--tint) 42%,transparent);color:var(--text);font-weight:700}
+.pc-d.t-moved,.pc-d.t-uoff{background:color-mix(in srgb,var(--tint) 18%,transparent);border-style:dashed;border-color:color-mix(in srgb,var(--tint) 55%,transparent)}
+.pc-d.t-rest{background:color-mix(in srgb,var(--data) 26%,transparent);font-weight:650}
+.pc-d.t-short{box-shadow:inset 0 -3px 0 var(--warn)}
+.pc-d.t-workday{text-decoration:underline;text-underline-offset:3px}
+.pc-d.ov::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--warn)}
+.pc-d.today{box-shadow:inset 0 0 0 2px var(--text)}
+.pc-d.in{outline:2px solid color-mix(in srgb,var(--text) 45%,transparent);outline-offset:-2px}
+.pc-d.edge{outline:2px solid var(--tint-hi);outline-offset:-2px}
+@media (hover:hover) and (pointer:fine){.pc-d:hover{border-color:var(--glass-border);background-color:var(--glass-lite)}}
+.pc-legend{list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 2px 8px;padding:0;font-size:12.5px;color:var(--muted)}
+.pc-legend li{display:flex;align-items:center;gap:7px}
+.pc-legend .pc-d{width:22px;min-height:22px;display:inline-block;cursor:default}
+.pc-legend .pc-d.t-work{border-color:var(--glass-border)}
+.pc-scroll{border-radius:var(--r-lg);overflow:auto}
+table.pc-tab{min-width:560px;font-variant-numeric:tabular-nums}
+.pc-tab td,.pc-tab th{padding:8px 14px}
+.pc-tab td:not(:first-child),.pc-tab th:not(:first-child){text-align:right}
+.pc-hol td:not(:first-child),.pc-hol th:not(:first-child){text-align:left}
+.pc-tab tr.sum td{font-weight:650;background:var(--glass-lite)}
+.pc-tab tr.sum2 td,.pc-tab tr.sum3 td{font-weight:750;background:color-mix(in srgb,var(--tint) 12%,transparent)}
+.pc-tab tfoot td{color:var(--muted);border-top:1px solid var(--hair)}
+.pc-per{background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:32px;padding:0;text-decoration:underline dotted;text-underline-offset:4px}
+.pc-per[aria-pressed="true"]{color:var(--tint-hi);text-decoration-style:solid}
+.pc-notes{display:grid;gap:8px;margin-top:14px;max-width:90ch}
+.pc-notes a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:640px){.pc-print{margin-left:0}.pc-out b{font-size:19px}}
+@media print{
+  .top,.skip,.ambient,.pc-tools,.pc-calc,.pc-link,.crumb,.pc-years,.toast,.menu{display:none!important}
+  html,body{background:#fff!important;color:#111!important}
+  .glass,.lite{background:#fff!important;box-shadow:none!important;border:1px solid #ccc!important;backdrop-filter:none!important}
+  .glass::before{display:none!important}
+  .pc-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+  .pc-month,.pc-scroll{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#111!important}
+  .pc-d.t-weekend{color:#c62828!important}
+}
 @media (pointer:coarse){input:not(.title),textarea,select,.toolbar .search input,.toolbar select.field{font-size:16px}}
 </style>
 </head>
@@ -895,6 +958,197 @@ async function loadPeople() {
     S.people = S.people.filter((p) => !p.id.startsWith('u-') || p.id === S.meId || alive.has(p.id) || used.includes(`"${p.id}"`));
     if (added || S.people.length !== before) { persist(); render(); }
   } catch { /* нет сети — список обновится при следующей синхронизации */ }
+}
+
+/* ───────────── Производственный календарь РК ───────────── */
+// Основание: Закон РК «О праздниках в Республике Казахстан» (ст. 2, 3, 5) и Трудовой кодекс РК (ст. 84, 85).
+// Праздник, выпавший на выходной, переносит отдых на следующий рабочий день (ст. 5 Закона).
+// Рождество 7 января и первый день Курбан айта — выходные дни без переноса (ТК РК, ст. 84, п. 5).
+// Сокращённых предпраздничных дней в Казахстане нет: «сокращённый» ставится только вручную.
+const PC_YEARS = [2025, 2026, 2027];
+const PC_SRC = {
+  law3: 'https://zan.gov.kz/client/#!/doc/10612/rus/13', law5: 'https://zan.gov.kz/client/#!/doc/10612/rus/32',
+  tk84: 'https://zan.gov.kz/client/#!/doc/95666/rus/1805', tk85: 'https://zan.gov.kz/client/#!/doc/95666/rus/1823',
+  law306: 'https://adilet.zan.kz/rus/docs/Z2600000306', draft27: 'https://legalacts.egov.kz/npa/view?id=15955789',
+};
+const PC_KURBAN = { 2025: '2025-06-06', 2026: '2026-05-27', 2027: '2027-05-16' }; // 2027 — ориентировочно, дату уточняет ДУМК
+// Переносы приказом уполномоченного органа по труду (ТК РК, ст. 85, п. 3): [суббота становится рабочей, день отдыха]
+const PC_DECREE = { 2025: [], 2026: [], 2027: [] };
+const PC_DRAFT = { 2027: [['2027-07-03', '2027-07-05'], ['2027-12-11', '2027-12-17']] };
+const MON_G = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], WD_FULL = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const PC_TYPE = { work: 'рабочий', workday: 'рабочий (суббота по приказу)', weekend: 'выходной', holiday: 'праздничный', moved: 'перенесённый выходной', rest: 'выходной (религиозный праздник)', short: 'сокращённый', uwork: 'рабочий (правка)', uoff: 'выходной (правка)' };
+const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const pDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayName = (s) => { const d = pDate(s); return `${d.getDate()} ${MON_G[d.getMonth()]}`; };
+const fh = (h) => (Math.round(h * 10) / 10).toLocaleString('ru');
+const isoWeek = (d) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+const pc = (() => {
+  let s = {}; try { s = JSON.parse(store.get('regime-pc')) || {}; } catch { /* по умолчанию */ }
+  return { six: !!s.six, norm: Number(s.norm) > 0 ? Number(s.norm) : 40, weeks: s.weeks !== false, draft: !!s.draft, ov: s.ov && typeof s.ov === 'object' ? s.ov : {}, from: s.from || '', to: s.to || '', pickEnd: false };
+})();
+const pcSave = () => { try { store.set('regime-pc', JSON.stringify({ six: pc.six, norm: pc.norm, weeks: pc.weeks, draft: pc.draft, ov: pc.ov, from: pc.from, to: pc.to })); } catch { /* переполнено */ } };
+function pcHolidays(y) {
+  const H = [[1, 1, 'Новый год'], [1, 2, 'Новый год'], [3, 8, 'Международный женский день'], [3, 21, 'Наурыз мейрамы'], [3, 22, 'Наурыз мейрамы'], [3, 23, 'Наурыз мейрамы'],
+    [5, 1, 'Праздник единства народа Казахстана'], [5, 7, 'День защитника Отечества'], [5, 9, 'День Победы'], [7, 6, 'День Столицы'], [10, 25, 'День Республики Казахстан'], [12, 16, 'День Независимости']];
+  if (y <= 2025) H.push([8, 30, 'День Конституции']); // с 1 июля 2026 года — 15 марта (Закон № 306-VIII)
+  if (y >= 2027) H.push([3, 15, 'День Конституции']);
+  return H.map(([m, d, name]) => ({ date: ymd(y, m, d), name })).sort((a, b) => a.date.localeCompare(b.date));
+}
+const pcCache = new Map();
+/** Год по закону: тип каждого дня, праздники и переносы. Правки пользователя сюда не входят. */
+function pcBuild(y) {
+  const key = `${y}|${pc.six}|${pc.draft}`; if (pcCache.has(key)) return pcCache.get(key);
+  const off = (dow) => dow === 0 || (!pc.six && dow === 6), day = new Map();
+  for (let d = new Date(y, 0, 1); d.getFullYear() === y; d.setDate(d.getDate() + 1)) day.set(iso(d), { t: off(d.getDay()) ? 'weekend' : 'work', dow: d.getDay() });
+  const hol = pcHolidays(y), rel = [[ymd(y, 1, 7), 'Православное Рождество']];
+  if (PC_KURBAN[y]) rel.push([PC_KURBAN[y], 'Курбан айт (первый день)']);
+  for (const h of hol) Object.assign(day.get(h.date), { t: 'holiday', name: h.name });
+  for (const [d, name] of rel) { const x = day.get(d); if (x && x.t !== 'holiday') Object.assign(x, { t: 'rest', name }); }
+  const moves = [];
+  for (const h of hol) {
+    if (!off(day.get(h.date).dow)) continue;
+    const d = pDate(h.date);
+    do d.setDate(d.getDate() + 1); while (day.get(iso(d)) && day.get(iso(d)).t !== 'work');
+    const x = day.get(iso(d)); if (!x) continue;
+    Object.assign(x, { t: 'moved', note: `выходной за ${dayName(h.date)} (${h.name})` }); moves.push({ from: h.date, to: iso(d), name: h.name, by: 'закон' });
+  }
+  if (!pc.six) for (const [a, b] of [...(PC_DECREE[y] || []), ...(pc.draft ? PC_DRAFT[y] || [] : [])]) {
+    Object.assign(day.get(a), { t: 'workday', note: `рабочая суббота: отдых перенесён на ${dayName(b)}` });
+    Object.assign(day.get(b), { t: 'moved', note: `перенос с субботы ${dayName(a)}` });
+    moves.push({ from: a, to: b, name: '', by: (PC_DECREE[y] || []).some(([f]) => f === a) ? 'приказ' : 'проект' });
+  }
+  const r = { day, hol, rel, moves }; pcCache.set(key, r); return r;
+}
+/** День с учётом ручных правок: тип, рабочий ли, сколько часов. */
+function pcDay(s) {
+  const y = +s.slice(0, 4); if (!PC_YEARS.includes(y)) return null;
+  const x = pcBuild(y).day.get(s), ov = pc.ov[s];
+  const t = ov === 'work' ? 'uwork' : ov === 'off' ? 'uoff' : ov === 'short' ? 'short' : x.t;
+  const working = ['work', 'workday', 'uwork', 'short'].includes(t);
+  let h = 0;
+  if (working) {
+    h = pc.six ? (pc.norm === 40 ? (x.dow === 6 ? 5 : 7) : pc.norm / 6) : pc.norm / 5;
+    if (t === 'short') h = Math.max(0, h - 1);
+  }
+  return { ...x, t, working, h, ov };
+}
+function pcStats(from, to) {
+  let cal = 0, work = 0, hours = 0;
+  for (let d = pDate(from), end = pDate(to); d <= end; d.setDate(d.getDate() + 1)) {
+    const x = pcDay(iso(d)); if (!x) continue;
+    cal++; if (x.working) { work++; hours += x.h; }
+  }
+  return { cal, work, off: cal - work, hours };
+}
+const pcClampYear = (y) => (PC_YEARS.includes(y) ? y : y > PC_YEARS.at(-1) ? PC_YEARS.at(-1) : y < PC_YEARS[0] ? PC_YEARS[0] : 2026);
+const pcInRange = (s) => pc.from && pc.to && s >= pc.from && s <= pc.to;
+function pcMonth(y, m, focusDay) {
+  const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  const st = pcStats(ymd(y, m + 1, 1), ymd(y, m + 1, days));
+  let cells = '', row = [], week = isoWeek(first);
+  const flush = () => { cells += `<tr>${pc.weeks ? `<td class="wk">${week}</td>` : ''}${row.join('')}${'<td></td>'.repeat(7 - row.length)}</tr>`; row = []; };
+  for (let i = 0; i < lead; i++) row.push('<td></td>');
+  for (let d = 1; d <= days; d++) {
+    const s = ymd(y, m + 1, d), x = pcDay(s), dt = new Date(y, m, d);
+    if (row.length === 0) week = isoWeek(dt);
+    const tip = [x.name, x.note, x.ov ? 'изменено вручную' : ''].filter(Boolean).join(' · ');
+    const cls = `pc-d t-${x.t}${pcInRange(s) ? ' in' : ''}${s === pc.from || s === pc.to ? ' edge' : ''}${s === iso() ? ' today' : ''}${x.ov ? ' ov' : ''}`;
+    row.push(`<td><button class="${cls}" type="button" id="pc-${s}" data-act="pc-day" data-d="${s}" tabindex="${s === focusDay ? 0 : -1}"
+      ${tip ? `title="${esc(tip)}"` : ''} aria-label="${d} ${MON_G[m]}, ${WD_FULL[dt.getDay()]}: ${esc(PC_TYPE[x.t])}${tip ? '. ' + esc(tip) : ''}" aria-pressed="${pcInRange(s)}">${d}</button></td>`);
+    if (row.length === 7) flush();
+  }
+  if (row.length) flush();
+  return `<section class="pc-month glass" aria-label="${MONTHS[m]} ${y}">
+    <h3>${MONTHS[m]}<small>${st.work} раб. · ${fh(st.hours)} ч</small></h3>
+    <table class="pc-t"><thead><tr>${pc.weeks ? '<th class="wk" aria-label="Неделя">№</th>' : ''}${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((w) => `<th>${w}</th>`).join('')}</tr></thead>
+    <tbody>${cells}</tbody></table></section>`;
+}
+function pcNormTable(y) {
+  const rows = [], last = (m) => new Date(y, m, 0).getDate();
+  const add = (label, m1, m2, cls = '') => { const from = ymd(y, m1, 1), to = ymd(y, m2, last(m2)), s = pcStats(from, to); rows.push({ label, from, to, cls, ...s }); };
+  for (let q = 0; q < 4; q++) {
+    for (let m = q * 3 + 1; m <= q * 3 + 3; m++) add(MONTHS[m - 1], m, m);
+    add(`${['I', 'II', 'III', 'IV'][q]} квартал`, q * 3 + 1, q * 3 + 3, 'sum');
+    if (q === 1) add('I полугодие', 1, 6, 'sum2'); if (q === 3) add('II полугодие', 7, 12, 'sum2');
+  }
+  add(`${y} год`, 1, 12, 'sum3');
+  const avg = pcStats(ymd(y, 1, 1), ymd(y, 12, 31));
+  return `<div class="pc-scroll glass"><table class="pc-tab">
+    <thead><tr><th>Период</th><th>Календарных</th><th>Рабочих</th><th>Выходных и праздничных</th><th>Часов при ${fh(pc.norm)}-ч неделе</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="${r.cls}"><td><button class="pc-per" type="button" data-act="pc-period" data-from="${r.from}" data-to="${r.to}" aria-pressed="${pc.from === r.from && pc.to === r.to}">${r.label}</button></td><td>${r.cal}</td><td>${r.work}</td><td>${r.off}</td><td>${fh(r.hours)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>В среднем в месяц</td><td>${fh(avg.cal / 12)}</td><td>${fh(avg.work / 12)}</td><td>${fh(avg.off / 12)}</td><td>${fh(avg.hours / 12)}</td></tr></tfoot></table></div>`;
+}
+function pcHolidayTable(y) {
+  const b = pcBuild(y), items = [];
+  const group = []; // подряд идущие даты одного праздника — одной строкой
+  for (const h of b.hol) { const g = group.at(-1); if (g && g.name === h.name && (pDate(h.date) - pDate(g.to)) === 864e5) g.to = h.date; else group.push({ name: h.name, from: h.date, to: h.date, kind: 'праздник' }); }
+  for (const [d, name] of b.rel) group.push({ name, from: d, to: d, kind: 'выходной день' });
+  group.sort((a, c) => a.from.localeCompare(c.from));
+  for (const g of group) {
+    const mv = b.moves.filter((x) => x.from >= g.from && x.from <= g.to && x.by === 'закон');
+    const wd = pDate(g.from).getDay();
+    items.push(`<tr><td>${esc(g.name)}${g.name.startsWith('Курбан') && y === 2027 ? ' <span class="xs muted">ориентировочно</span>' : ''}</td>
+      <td class="nowrap">${g.from === g.to ? dayName(g.from) : `${pDate(g.from).getDate()}–${dayName(g.to)}`}</td>
+      <td>${g.from === g.to ? WD_FULL[wd] : `${WD[wd]}–${WD[pDate(g.to).getDay()]}`}</td>
+      <td>${mv.length ? `выходной переносится на ${mv.map((x) => `${dayName(x.to)} (${WD[pDate(x.to).getDay()]})`).join(', ')}` : g.kind === 'выходной день' && [0, 6].includes(wd) ? 'выпадает на выходной, не переносится' : 'нерабочий день'}</td></tr>`);
+  }
+  const extra = b.moves.filter((x) => x.by !== 'закон').map((x) => `<tr><td>${x.by === 'проект' ? 'Перенос по проекту приказа' : 'Перенос по приказу'}</td><td class="nowrap">${dayName(x.from)} → ${dayName(x.to)}</td><td>сб → ${WD[pDate(x.to).getDay()]}</td><td>суббота рабочая, отдых — ${dayName(x.to)}</td></tr>`).join('');
+  return `<div class="pc-scroll glass"><table class="pc-tab pc-hol"><thead><tr><th>Праздник</th><th>Дата</th><th>День недели</th><th>Как отдыхаем${pc.six ? ' (шестидневка)' : ''}</th></tr></thead><tbody>${items.join('')}${extra}</tbody></table></div>`;
+}
+function pcPage(y) {
+  const b = pcBuild(y), total = pcStats(ymd(y, 1, 1), ymd(y, 12, 31));
+  const focusDay = pc.from.startsWith(String(y)) ? pc.from : iso().startsWith(String(y)) ? iso() : ymd(y, 1, 1);
+  const r = pc.from && pc.to ? pcStats(pc.from, pc.to) : null, nOv = Object.keys(pc.ov).length;
+  const opt = (v) => `<option value="${v}" ${pc.norm === v ? 'selected' : ''}>${v} ч</option>`;
+  return `<main id="main" tabindex="-1" class="page pc" data-enter="p:pc">
+    <section class="hero pc-hero">
+      <a class="crumb" href="#/">${icon('back', 16)} Все доски</a>
+      <p class="eyebrow">Республика Казахстан · ${pc.six ? 'шестидневная' : 'пятидневная'} рабочая неделя</p>
+      <div class="pc-title"><h1 class="h1">Производственный календарь ${y}</h1>
+        <nav class="seg pc-years" aria-label="Год">${PC_YEARS.map((v) => `<button type="button" data-act="pc-year" data-id="${v}" aria-pressed="${v === y}">${v}</button>`).join('')}</nav></div>
+      <p class="pc-sum"><b>${total.work}</b> рабочих · <b>${total.off}</b> выходных и праздничных · <b>${fh(total.hours)}</b> ч при ${fh(pc.norm)}-часовой неделе</p>
+    </section>
+    <section class="pc-tools glass" aria-label="Настройки календаря">
+      <div class="seg pc-mode" role="radiogroup" aria-label="Рабочая неделя">${[['five', 'Пятидневка'], ['six', 'Шестидневка']].map(([id, n]) => `<button type="button" role="radio" data-act="pc-mode" data-id="${id}" aria-checked="${(id === 'six') === pc.six}" tabindex="${(id === 'six') === pc.six ? 0 : -1}">${n}</button>`).join('')}</div>
+      <label class="lbl pc-norm">Часов в неделю<select class="field" data-ch="pc-norm-sel">${[40, 36, 24].map(opt).join('')}${[40, 36, 24].includes(pc.norm) ? '' : `<option value="${pc.norm}" selected>${fh(pc.norm)} ч</option>`}<option value="other">другое…</option></select></label>
+      <label class="chk"><input type="checkbox" data-ch="pc-weeks" ${pc.weeks ? 'checked' : ''}> Номера недель</label>
+      ${PC_DRAFT[y] && !pc.six ? `<label class="chk"><input type="checkbox" data-ch="pc-draft" ${pc.draft ? 'checked' : ''}> Учесть проект переносов (3→5 июля, 11→17 декабря)</label>` : ''}
+      <button class="btn sm ghost pc-print" type="button" data-act="pc-print">${icon('down', 16)} Печать</button>
+    </section>
+    <section class="pc-calc glass" aria-label="Расчёт периода">
+      <div class="pc-range">
+        <label class="lbl">С<input class="field" type="date" id="pc-from" data-ch="pc-from" value="${pc.from}" min="${PC_YEARS[0]}-01-01" max="${PC_YEARS.at(-1)}-12-31"></label>
+        <label class="lbl">По (включительно)<input class="field" type="date" id="pc-to" data-ch="pc-to" value="${pc.to}" min="${PC_YEARS[0]}-01-01" max="${PC_YEARS.at(-1)}-12-31"></label>
+      </div>
+      <div class="pc-out" aria-live="polite">${r ? `<div><b>${r.cal}</b><span>${plural(r.cal, 'календарный день', 'календарных дня', 'календарных дней')}</span></div><div><b>${r.work}</b><span>${plural(r.work, 'рабочий', 'рабочих', 'рабочих')}</span></div><div><b>${r.off}</b><span>${plural(r.off, 'выходной', 'выходных', 'выходных')}</span></div><div><b>${fh(r.hours)}</b><span>${Number.isInteger(r.hours) ? plural(r.hours, 'час', 'часа', 'часов') : 'часа'}</span></div>`
+        : '<p class="small muted">Выберите даты или нажмите на день в календаре: первый — начало периода, второй — конец. Строка таблицы ниже выделит месяц, квартал или год.</p>'}</div>
+      <div class="pc-set">
+        <span class="small muted">${r ? 'Отметить выбранные дни как:' : 'Ручные правки: выберите период и отметьте дни.'}</span>
+        <button class="btn sm" type="button" data-act="pc-set" data-id="work" ${r ? '' : 'disabled'}>Рабочий</button>
+        <button class="btn sm" type="button" data-act="pc-set" data-id="short" ${r ? '' : 'disabled'}>Сокращённый</button>
+        <button class="btn sm" type="button" data-act="pc-set" data-id="off" ${r ? '' : 'disabled'}>Выходной</button>
+        <button class="btn sm ghost" type="button" data-act="pc-set" data-id="" ${r ? '' : 'disabled'}>Как по закону</button>
+        ${nOv ? `<button class="btn sm ghost" type="button" data-act="pc-reset">Сбросить все правки (${nOv})</button>` : ''}
+        ${r ? '<button class="btn sm ghost" type="button" data-act="pc-clear">Снять выделение</button>' : ''}
+      </div>
+    </section>
+    <div class="pc-grid" role="group" aria-label="Календарь ${y}">${Array.from({ length: 12 }, (_, m) => pcMonth(y, m, focusDay)).join('')}</div>
+    <ul class="pc-legend" aria-label="Обозначения">
+      <li><i class="pc-d t-work"></i>рабочий</li><li><i class="pc-d t-weekend"></i>выходной</li><li><i class="pc-d t-holiday"></i>праздничный</li>
+      <li><i class="pc-d t-moved"></i>перенесённый выходной</li><li><i class="pc-d t-rest"></i>Рождество, Курбан айт</li><li><i class="pc-d t-short"></i>сокращённый</li><li><i class="pc-d t-work ov"></i>правка вручную</li>
+    </ul>
+    <section class="sec"><div class="sec-head"><h2 class="h2">Норма рабочего времени в ${y} году</h2><span class="muted small">нажмите на период — он выделится в календаре</span></div>${pcNormTable(y)}</section>
+    <section class="sec"><div class="sec-head"><h2 class="h2">Праздники и выходные в ${y} году</h2></div>${pcHolidayTable(y)}
+      <div class="pc-notes small muted">
+        <p>Праздники — по <a href="${PC_SRC.law3}" target="_blank" rel="noopener">ст. 2–3 Закона «О праздниках в Республике Казахстан»</a>. Праздничные дни нерабочие; если праздник выпал на выходной, выходным становится следующий рабочий день (<a href="${PC_SRC.law5}" target="_blank" rel="noopener">ст. 5</a>).</p>
+        <p>Первый день Курбан айта и 7 января (православное Рождество) — выходные дни без переноса (<a href="${PC_SRC.tk84}" target="_blank" rel="noopener">ТК РК, ст. 84, п. 5</a>). Дату Курбан айта определяет Духовное управление мусульман Казахстана${y === 2027 ? '; 16 мая 2027 года — ориентировочная дата' : ''}.</p>
+        <p>День Конституции с 1 июля 2026 года отмечается 15 марта (<a href="${PC_SRC.law306}" target="_blank" rel="noopener">Закон № 306-VIII</a>): в 2026 году его не было ни 15 марта, ни 30 августа.</p>
+        <p>Переносы выходных на другие дни вводит уполномоченный орган по труду (<a href="${PC_SRC.tk85}" target="_blank" rel="noopener">ТК РК, ст. 85, п. 3</a>). В 2025 и 2026 годах таких переносов нет.${PC_DRAFT[y] ? ` На 2027 год Минтруда вынесло на обсуждение <a href="${PC_SRC.draft27}" target="_blank" rel="noopener">проект приказа</a> (3 июля → 5 июля, 11 декабря → 17 декабря); пока он не утверждён, в календаре не учитывается — включите флажок выше, чтобы посмотреть.` : ''}</p>
+        <p>Сокращённых предпраздничных дней Трудовой кодекс РК не предусматривает. Часы: при пятидневке — недельная норма ÷ 5 в день, при шестидневке и 40-часовой неделе — 7 часов в будни и 5 в субботу. Ручные правки хранятся только на этом устройстве.</p>
+      </div>
+    </section>
+  </main>`;
 }
 
 /* ───────────── Общее бюро ───────────── */
@@ -1214,6 +1468,8 @@ const inFrame = (() => { try { return window.self !== window.top; } catch { retu
 let curHash = (() => { try { return location.hash; } catch { return ''; } })();
 function route() {
   const h = curHash.replace(/^#/, '');
+  const pm = h.match(/^\/prod(?:\/(\d{4}))?\/?$/);
+  if (pm) return { prod: pcClampYear(Number(pm[1]) || new Date().getFullYear()) };
   const m = h.match(/^\/b\/([^?]+)(?:\?(.*))?$/);
   if (!m) return { home: true };
   const p = new URLSearchParams(m[2] || '');
@@ -1251,6 +1507,7 @@ function renderUnsafe() {
   const focus = grabFocus(), scroll = grabScroll($app);
   const r = route();
   if (ui.auth) { ctx = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
+  else if (r.prod) { ctx = null; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
   else if (r.home) { ctx = null; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
   else {
     if (ui.boardId !== r.boardId) resetBoardUi(r.boardId);
@@ -1446,6 +1703,7 @@ function menuHTML() {
     ${item('menu-home', 'grid', 'Все доски', `aria-current="${!ctx}"`)}
     ${ctx ? `<p class="mh">${esc(ctx.b.title)}</p>${VIEWS.map(([k, n]) => item('view', k, n, `data-id="${k}" aria-current="${ctx.view === k}"`)).join('')}` : ''}
     <hr>
+    ${item('pc', 'calendar', 'Производственный календарь', `aria-current="${!!route().prod}"`)}
     ${session ? item('chat', 'chat', `Сообщения${unreadTotal() ? `</span><span class="count">${unreadTotal()}` : ''}`) : ''}
     ${item('settings', 'sliders', 'Настройки')}
     ${session ? item('account', 'user', `@${esc(session.nick)} · выйти`) : item('login', 'user', 'Войти')}
@@ -1554,6 +1812,7 @@ function homePage() {
       <h1 class="h1">${team ? 'Доски бюро' : 'Второй слой'}</h1>
       <label class="search glass">${icon('search', 20)}<span class="sr">Поиск</span>
         <input id="home-q" data-in="home-q" type="search" value="${esc(ui.q)}" placeholder="Поиск по доскам и карточкам" autocomplete="off" enterkeyhint="search"></label>
+      <a class="btn sm pc-link" href="#/prod/${pcClampYear(new Date().getFullYear())}">${icon('calendar', 16)} Производственный календарь РК</a>
     </section>
     <div id="home-body">${homeBody()}</div>
   </main>`;
@@ -1987,6 +2246,24 @@ const CLICK = {
     if (ui.sideOpen && side) leave('#side', 280);
     ui.sideOpen = !ui.sideOpen; side?.classList.toggle('open', ui.sideOpen);
     if (ui.sideOpen && side) adopt(side, 'side'); },
+  pc: () => { ui.menu = false; go(`#/prod/${pcClampYear(new Date().getFullYear())}`); document.getElementById('main')?.focus({ preventScroll: true }); },
+  'pc-year': (el) => go(`#/prod/${el.dataset.id}`),
+  'pc-mode': (el) => { pc.six = el.dataset.id === 'six'; pcCache.clear(); pcSave(); render(); document.querySelector('.pc-mode [aria-checked="true"]')?.focus(); },
+  'pc-day': (el) => {
+    const d = el.dataset.d;
+    if (pc.pickEnd && pc.from) { if (d < pc.from) { pc.to = pc.from; pc.from = d; } else pc.to = d; pc.pickEnd = false; }
+    else { pc.from = pc.to = d; pc.pickEnd = true; }
+    pcSave(); render(); document.getElementById(`pc-${d}`)?.focus({ preventScroll: true });
+  },
+  'pc-period': (el) => { pc.from = el.dataset.from; pc.to = el.dataset.to; pc.pickEnd = false; pcSave(); render(); },
+  'pc-clear': () => { pc.from = pc.to = ''; pc.pickEnd = false; pcSave(); render(); },
+  'pc-set': (el) => {
+    if (!pc.from || !pc.to) return;
+    for (let d = pDate(pc.from), end = pDate(pc.to); d <= end; d.setDate(d.getDate() + 1)) { const k = iso(d); if (el.dataset.id) pc.ov[k] = el.dataset.id; else delete pc.ov[k]; }
+    pcSave(); render(); toast(el.dataset.id ? 'Дни отмечены' : 'Дни возвращены как по закону');
+  },
+  'pc-reset': async () => { if (await confirmBox(`Сбросить все ручные правки календаря (${Object.keys(pc.ov).length})?`)) { pc.ov = {}; pcSave(); render(); toast('Правки сброшены'); } },
+  'pc-print': () => window.print(),
   'board-edit': () => { ui.boardEdit = true; render(); const t = document.getElementById('be-title'); t?.focus(); t?.select(); },
   'board-edit-close': () => { leave('.board-edit, .scrim[data-enter="be-scrim"]', 200); ui.boardEdit = false; render(); document.querySelector('[data-act=board-edit]')?.focus({ preventScroll: true }); },
   'archive-board': async () => { if (ui.boardEdit) { leave('.board-edit, .scrim[data-enter="be-scrim"]', 200); ui.boardEdit = false; render(); } if (await confirmBox(`Отправить «${ctx.b.title}» в архив? Вернуть можно со списка досок.`)) { commit(() => A.archiveBoard(ctx.b, true)); go('#/'); toast('Доска в архиве'); } },
@@ -2094,17 +2371,42 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.ch === 'f-who') { ui.f.who = t.value; refresh('view'); return; }
+  if (t.dataset.ch?.startsWith('pc-')) { pcChange(t); return; }
   if (t.dataset.check) { commit(() => A.toggleCheck(curCard(), t.dataset.check)); return; }
   const k = t.dataset.field; if (!k || k === 'title' || k === 'body') return;
   const v = t.type === 'checkbox' ? t.checked : (t.value || null);
   commit(() => A.updateCard(ctx.b, ctx.cardId, { [k]: k === 'priority' ? v || 'normal' : v }));
 });
+function pcChange(t) {
+  const k = t.dataset.ch;
+  if (k === 'pc-norm-sel') {
+    let v = t.value;
+    if (v === 'other') { const a = prompt('Часов в неделю (от 1 до 60):', String(pc.norm)); v = a === null ? pc.norm : a.replace(',', '.'); }
+    const n = Number(v); if (n >= 1 && n <= 60) pc.norm = Math.round(n * 10) / 10; else toast('Норма: от 1 до 60 часов в неделю');
+  } else if (k === 'pc-weeks') pc.weeks = t.checked;
+  else if (k === 'pc-draft') { pc.draft = t.checked; pcCache.clear(); }
+  else if (k === 'pc-from' || k === 'pc-to') {
+    pc[k.slice(3)] = t.value; if (!pc.from) pc.from = pc.to; if (!pc.to) pc.to = pc.from;
+    if (pc.from > pc.to) [pc.from, pc.to] = [pc.to, pc.from];
+    pc.pickEnd = false;
+  }
+  pcSave(); render();
+}
 document.addEventListener('focusout', (e) => {
   const t = e.target;
   if (t.dataset?.colRename && ui.renaming) { const id = ui.renaming; ui.renaming = null; commit(() => A.renameColumn(ctx.b, id, t.value), 'view'); }
 });
 document.addEventListener('keydown', (e) => {
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName);
+  if (t.classList?.contains('pc-d') && t.dataset.d) { // стрелки ходят по дням календаря
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step) {
+      const d = pDate(t.dataset.d); d.setDate(d.getDate() + step);
+      const n = document.getElementById(`pc-${iso(d)}`);
+      if (n) { e.preventDefault(); t.tabIndex = -1; n.tabIndex = 0; n.focus(); }
+      return;
+    }
+  }
   if (t.id === 'cf-title' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); t.blur(); return; }
   if (t.dataset?.colRename) {
     if (e.key === 'Enter') t.blur();
