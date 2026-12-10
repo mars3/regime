@@ -24,7 +24,7 @@ export const TOOLS = [
   },
   {
     type: 'function', name: 'query_database',
-    description: 'Готовые безопасные запросы к данным бюро (сырого SQL нет). query: list_boards — все доски; board_summary — колонки, счётчики, просрочки доски (params.board_id); cards — карточки с фильтрами (params.board_id, column, assignee, status: open|done|overdue|due_soon, limit); card — одна карточка целиком (params.board_id, params.card_id); people — участники бюро.',
+    description: 'Готовые безопасные запросы к данным бюро (сырого SQL нет). query: list_boards — все доски; board_summary — колонки, счётчики, просрочки доски (params.board_id); cards — карточки с фильтрами (params.board_id — необязательно: без него по всем доскам; column, assignee, status: open|done|overdue|due_soon, limit); card — одна карточка целиком (params.board_id, params.card_id); people — участники бюро.',
     parameters: { type: 'object', properties: {
       query: { type: 'string', enum: ['list_boards', 'board_summary', 'cards', 'card', 'people'] },
       params: { type: 'object', description: 'Параметры запроса', properties: {
@@ -159,17 +159,19 @@ async function query_database(args: Record<string, unknown>, ctx: Ctx) {
     case 'board_summary':
       return boardSummary(ws, board(ws, p.board_id), today);
     case 'cards': {
-      const b = board(ws, p.board_id), col = optStr(p.column, 'column'), who = optStr(p.assignee, 'assignee'), status = optStr(p.status, 'status');
+      // без board_id — по всем доступным неархивным доскам
+      const bs = p.board_id === undefined || p.board_id === null || p.board_id === '' ? ws.boards.filter((b) => !b.archived) : [board(ws, p.board_id)];
+      const col = optStr(p.column, 'column'), who = optStr(p.assignee, 'assignee'), status = optStr(p.status, 'status');
       if (status && !['open', 'done', 'overdue', 'due_soon'].includes(status)) throw new Error('status: open, done, overdue или due_soon');
-      const colIds = col ? (b.columns || []).filter((x) => x.id === col || x.title.toLowerCase() === col.toLowerCase()).map((x) => x.id) : null;
-      if (col && !colIds!.length) throw new Error(`колонка «${col}» не найдена; есть: ${(b.columns || []).map((x) => x.title).join(', ')}`);
+      const colOk = (b: Board) => new Set((b.columns || []).filter((x) => x.id === col || x.title.toLowerCase() === col!.toLowerCase()).map((x) => x.id));
+      if (col && !bs.some((b) => colOk(b).size)) throw new Error(`колонка «${col}» не найдена; есть: ${[...new Set(bs.flatMap((b) => (b.columns || []).map((x) => x.title)))].join(', ')}`);
       const people = who ? ws.people.filter((x) => [x.id, x.name, x.nick].some((v) => v && v.toLowerCase() === who.toLowerCase())).map((x) => x.id) : null;
       if (who && !people!.length) throw new Error(`участник «${who}» не найден`);
       const soon = addDays(today, 7);
-      const list = visible(b).filter((c) => (!colIds || colIds.includes(c.columnId || '')) && (!people || people.includes(c.assigneeId || ''))
-        && (!status || (status === 'open' ? !c.done : status === 'done' ? !!c.done : status === 'overdue' ? isLate(c, today) : !c.done && !!c.due && c.due >= today && c.due <= soon)));
+      const list = bs.flatMap((b) => { const cols = col ? colOk(b) : null; return visible(b).filter((c) => (!cols || cols.has(c.columnId || '')) && (!people || people.includes(c.assigneeId || ''))
+        && (!status || (status === 'open' ? !c.done : status === 'done' ? !!c.done : status === 'overdue' ? isLate(c, today) : !c.done && !!c.due && c.due >= today && c.due <= soon))).map((c) => ({ b, c })); });
       const limit = int(p.limit, 25, 50);
-      return { board: b.title, total: list.length, cards: list.slice(0, limit).map((c) => cardBrief(ws, b, c, today)) };
+      return { board: bs.length === 1 ? bs[0].title : `все доски (${bs.length})`, total: list.length, cards: list.slice(0, limit).map(({ b, c }) => ({ ...cardBrief(ws, b, c, today), ...(bs.length > 1 ? { board: b.title } : {}) })) };
     }
     case 'card': {
       const b = board(ws, p.board_id), cid = str(p.card_id, 1, 120, 'card_id');
@@ -204,7 +206,7 @@ async function get_page_content(args: Record<string, unknown>, ctx: Ctx) {
 // Справка о приложении. Новый раздел — просто новая строка здесь.
 const SITE_DOCS = [
   { title: 'Доски и карточки', path: '/', text: 'Доска — колонки и карточки. Виды: доска (канбан), список, календарь сроков, Гант, холст, созвездия (связи карточек). Карточка: текст, ответственный, срок, приоритет, метки, чек-лист, заметки, файлы, связи. Кнопка «Карточка» создаёт новую, карандаш — переименовать доску и описание.' },
-  { title: 'Общее бюро и личные доски', path: '/', text: 'Пространство «Бюро» — общие доски: их видят и правят все пользователи, правки сливаются по карточкам. «Личное» видно только вам. В архив доску бюро отправляет только её автор.' },
+  { title: 'Общее бюро и личные доски', path: '/', text: 'Пространство «Бюро» — общие доски. Открытую доску видят все, править могут её участники; присоединиться может любой (кнопка «Присоединиться»). Приватная доска видна в списке, но открыть её могут только участники; войти — по приглашению (кнопка с участниками в шапке доски → «Пригласить»). Правки сливаются по карточкам. «Личное» видно только вам. В архив доску бюро отправляет только её автор.' },
   { title: 'Баллы и рейтинг (KPI)', path: '/', text: 'Карточка закрыта в срок — 10/20/35/50 баллов по приоритету (низкий → критический), с опозданием — вдвое меньше; пункт чек-листа — 2 балла. Баллы получает ответственный, если его нет — тот, кто закрыл. Сняли отметку — баллы ушли.' },
   { title: 'Скрытые карточки и гостевой режим', path: '/', text: 'Карточку можно скрыть от гостя и от ИИ. Кнопка «Как гость» показывает доску глазами гостя: скрытые карточки не видны, править нельзя. ИИ скрытые карточки не получает.' },
   { title: 'Спросить и файлы', path: '/', text: 'Кнопки «Спросить» и «Файлы» в панели фильтров доски открывают окно: вопросы к ИИ о проекте и список файлов доски.' },
