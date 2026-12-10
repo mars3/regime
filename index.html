@@ -197,15 +197,6 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .badge.late{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:transparent}
 .newboard{display:grid;gap:10px;padding:16px;border-radius:var(--r-lg);align-content:start}
 .newboard .seg{justify-self:start;flex-wrap:wrap}
-.kinds{display:grid;gap:8px}
-.kind{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;text-align:left;padding:12px 14px;border-radius:var(--r-md);
-  background:var(--glass-lite);border:1px solid var(--glass-border);transition:background .18s,border-color .18s}
-.kind > span{display:grid;gap:4px}.kind b{font-size:15px}
-.kind-hint{font-size:13px;line-height:1.45;color:var(--muted)}
-.kind-dot{width:18px;height:18px;margin-top:1px;border-radius:50%;border:2px solid var(--glass-border);box-shadow:inset 0 0 0 3px transparent;transition:all .18s}
-.kind[aria-checked="true"]{background:var(--glass-strong);border-color:rgba(240,70,79,.55);box-shadow:inset 0 1px 0 var(--edge)}
-.kind[aria-checked="true"] .kind-dot{border-color:var(--tint);background:var(--tint);box-shadow:inset 0 0 0 3px var(--bg)}
-.kind[aria-checked="true"] .kind-hint{color:var(--text)}
 .people{display:flex;flex-wrap:wrap;gap:10px}
 .rank{padding:6px;display:grid;gap:2px;border-radius:var(--r-lg)}
 .rank li{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 7.5em;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md)}
@@ -492,27 +483,24 @@ function kpi(space) {
 }
 const myPts = (space) => Math.round(kpi(space)[S.meId]?.pts || 0);
 const SPACES = [['team', 'Бюро'], ['personal', 'Личное']];
-const KINDS = [['project', 'Проект здания'], ['street', 'Благоустройство'], ['notes', 'Заметки']];
-const KIND_HINT = {
-  project: 'Задачи по объекту: планировки, конструктив, инженерия, согласования с заказчиком.',
-  street: 'Улица или площадь: заметили на месте → нашли решение → внесли в альбом.',
-  notes: 'Личные идеи, нормы и материалы. Связи между заметками — в режиме «Созвездия».',
-};
 const VIEWS = [['kanban', 'Доска'], ['list', 'Список'], ['calendar', 'Календарь'], ['gantt', 'Гант'],
   ['canvas', 'Холст'], ['stars', 'Созвездия'], ['volume', 'Модель'], ['site', 'Карта']];
 const PRIO = { low: 'низкий', normal: 'обычный', high: 'высокий', critical: 'критический' };
 const LINKS = { related: 'связана с', depends: 'зависит от', blocks: 'блокирует' };
 const PINS = {
+  board: [],
   project: [['a', 'Секция А'], ['b', 'Секция Б'], ['yard', 'Двор'], ['entry', 'Вход'], ['canal', 'Арык']],
   street: [['bay', 'Фасад'], ['pave', 'Мощение'], ['light', 'Свет']],
   notes: [],
 };
 const COLUMNS = {
+  board: ['Нужно сделать', 'В работе', 'Готово'],
   project: ['Бриф', 'В работе', 'Согласование', 'Выпущено'],
   street: ['Наблюдение', 'Решение', 'В альбом'],
   notes: ['Сырьё', 'Связано', 'Архив'],
 };
 const QUICK = {
+  board: ['Что просрочено?', 'Что горит на этой неделе?', 'Кто чем занят?'],
   project: ['Почему отказались от вентфасада?', 'Что просрочено?', 'Что с коллизией каркаса?'],
   street: ['Как делаем вывеску?', 'Чем мостим улицу?'],
   notes: ['Чем известковая штукатурка лучше акрила здесь?', 'Что можно менять в буферной зоне?'],
@@ -722,11 +710,11 @@ const touch = (b) => { b.updated = iso(); };
 
 const A = {
   setSpace(s) { S.space = s; },
-  addBoard(title, kind) {
+  addBoard(title, kind = 'board') {
     const id = uid('b');
     S.boards.unshift({
       id, space: S.space, kind, title: title.trim() || 'Без названия', blurb: '', archived: false, updated: iso(),
-      columns: COLUMNS[kind].map((t, i) => ({ id: uid('c'), title: t, order: i, collapsed: false })), cards: [], labels: [],
+      columns: (COLUMNS[kind] || COLUMNS.board).map((t, i) => ({ id: uid('c'), title: t, order: i, collapsed: false })), cards: [], labels: [],
     });
     return id;
   },
@@ -793,7 +781,7 @@ function commit(fn, region) { const r = fn(); save(); region ? refresh(region) :
 
 /* ═════════════ UI state & routing ═════════════ */
 const ui = {
-  q: '', newKind: 'project',
+  q: '',
   boardId: null, f: { q: '', who: '', late: false, guest: false },
   side: 'ask', sideOpen: false, cal: null, star: null, renaming: null,
   ai: { busy: false, q: '', answer: '', error: '', sources: [], found: [] },
@@ -989,10 +977,7 @@ function homeBody() {
       <li><form class="newboard glass" data-form="new-board">
         <h3 style="font-size:17px">Новая доска</h3>
         <input class="field" id="nb-title" name="title" placeholder="Название" aria-label="Название доски" required maxlength="120">
-        <div class="kinds" role="radiogroup" aria-label="Шаблон">${KINDS.map(([k, n]) =>
-          `<button type="button" class="kind" role="radio" data-act="new-kind" data-id="${k}" aria-checked="${ui.newKind === k}">
-            <i class="kind-dot" aria-hidden="true"></i><span><b>${n}</b><span class="kind-hint">${KIND_HINT[k]}</span>
-            <span class="xs muted">Колонки: ${COLUMNS[k].join(' → ')}</span></span></button>`).join('')}</div>
+        <p class="xs muted">Колонки: ${COLUMNS.board.join(' → ')}. Их можно переименовать, добавить и убрать.</p>
         <button class="btn primary" type="submit">${icon('plus')} Создать</button>
       </form></li>
     </ul></section>
@@ -1087,7 +1072,7 @@ function viewHTML() {
     case 'gantt': return ganttView(p);
     case 'canvas': return canvasView(p);
     case 'stars': return starsView(p);
-    case 'volume': return b.kind === 'notes' ? `<p class="glass empty">У заметок нет модели. Связи смотрите в созвездиях.</p>` : b.kind === 'street' ? streetView(p) : modelView(p);
+    case 'volume': return b.kind === 'notes' || b.kind === 'board' ? `<p class="glass empty">${b.kind === 'notes' ? 'У заметок нет модели. Связи смотрите в созвездиях.' : 'У этой доски нет модели. Точки на карте ставятся из карточки.'}</p>` : b.kind === 'street' ? streetView(p) : modelView(p);
     case 'site': return siteMapView(p);
     default: return kanbanView(p);
   }
@@ -1234,7 +1219,7 @@ function starsView({ cards }) {
 
 /* — Model / Site / Street — */
 function pinGroups(kind, cards) {
-  return `<div class="groups">${PINS[kind].map(([id, label]) => {
+  return `<div class="groups">${(PINS[kind] || []).map(([id, label]) => {
     const list = cards.filter((c) => c.pin === id);
     return list.length ? `<div class="group lite"><h4><span>${label}</span><span class="num">${list.length}</span></h4>${list.map((c) =>
       `<button type="button" data-act="open-card" data-id="${c.id}">${esc(c.title)}</button>`).join('')}</div>` : '';
@@ -1297,7 +1282,7 @@ function mapState(b) {
   return ui.map;
 }
 function siteMapView({ b, cards, locked }) {
-  const m = mapState(b), hasPlan = b.kind !== 'notes';
+  const m = mapState(b), hasPlan = b.kind === 'project' || b.kind === 'street';
   if (m.base === 'plan' && !hasPlan) m.base = 'scheme';
   const bases = [['scheme', 'Схема'], ['sat', 'Спутник']].concat(hasPlan ? [['plan', 'План']] : []);
   const seg = `<div class="seg map-bases" role="tablist" aria-label="Подложка">${bases.map(([k, n]) =>
@@ -1444,7 +1429,7 @@ function sideHTML() {
   }
   return `${tabs}<div class="side-body">
     <p class="xs muted">В контекст идут только открытые карточки этой доски, скрытые не уходят. </p>
-    <div class="ai-q">${QUICK[b.kind].map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}" ${a.busy ? 'disabled' : ''}>${esc(q)}</button>`).join('')}</div>
+    <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}" ${a.busy ? 'disabled' : ''}>${esc(q)}</button>`).join('')}</div>
     <form class="inline" data-form="ask"><input class="field" id="ai-q" name="q" maxlength="400" placeholder="Вопрос по этой доске" aria-label="Вопрос по доске" value="${esc(a.q)}">
       <button class="btn primary icon" type="submit" ${a.busy ? 'disabled' : ''} aria-label="Спросить">${a.busy ? '<span class="spin"></span>' : icon('spark')}</button></form>
     ${a.busy ? '<p class="small muted">Смотрю карточки…</p>' : ''}
@@ -1494,7 +1479,7 @@ function sheetHTML() {
   const { b, cardId } = ctx;
   const c = b.cards.find((x) => x.id === cardId && !(ui.f.guest && x.hidden));
   if (!c) return '';
-  const L = ui.f.guest, dis = L ? 'disabled' : '', pins = PINS[b.kind];
+  const L = ui.f.guest, dis = L ? 'disabled' : '', pins = PINS[b.kind] || [];
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const col = b.columns.find((x) => x.id === c.columnId);
   return `<div class="scrim" data-act="close-card"></div>
@@ -1570,7 +1555,6 @@ const CLICK = {
   login: () => { ui.auth = 'login'; render(); },
   account: async () => { if (await confirmBox(`Вы вошли как @${session.nick}. ${SYNC_TXT[sync] ? 'Статус: ' + SYNC_TXT[sync] + '. ' : ''}Выйти из аккаунта?`, 'Выйти')) signOut(); },
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
-  'new-kind': (el) => { ui.newKind = el.dataset.id; const t = document.getElementById('nb-title')?.value; refresh('home-body'); const i = document.getElementById('nb-title'); if (i) { i.value = t; } },
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
   'reset-demo': async () => { if (await confirmBox('Вернуть пример бюро? Все изменения будут заменены демо-данными.')) { commit(() => { A.reset(); ensureMe(); }); toast('Пример бюро восстановлен'); } },
   view: (el) => setView(el.dataset.id),
@@ -1624,7 +1608,7 @@ const SUBMIT = {
     try { await (up ? signUp : signIn)(n, pw); a.busy = false; ui.authForm = { nick: '', err: '', busy: false }; toast(up ? `Аккаунт @${n} создан` : `Добро пожаловать, @${n}`); }
     catch (e) { a.busy = false; a.err = e.message; if (ui.auth) { render(); document.getElementById('au-pw')?.focus(); } }
   },
-  'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, ui.newKind)); go(href(id)); },
+  'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board')); go(href(id)); },
   'add-column': (f) => commit(() => A.addColumn(ctx.b, f.title.value), 'view'),
   'add-check': (f) => commit(() => { A.addCheck(curCard(), f.v.value); touch(ctx.b); }),
   'add-note': (f) => commit(() => { A.addNote(curCard(), f.v.value); touch(ctx.b); }),
