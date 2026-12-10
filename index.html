@@ -839,6 +839,21 @@ async function pull() {
     }
     setSync('ok');
   } catch (e) { setSync(e.code === 'network' ? 'offline' : 'error'); }
+  finally { loadPeople(); }
+}
+/** Все зарегистрированные пользователи видны друг другу: их можно назначать ответственными, они есть в рейтинге. */
+async function loadPeople() {
+  if (!session) return;
+  try {
+    const rows = await sb('/rest/v1/profiles?select=id,nick&order=created_at');
+    let added = false;
+    for (const r of rows || []) {
+      const id = `u-${r.id}`;
+      if (!r.nick || S.people.some((p) => p.id === id)) continue;
+      S.people.push({ id, name: r.nick, title: 'участник', initials: r.nick.slice(0, 2).toUpperCase() }); added = true;
+    }
+    if (added) { persist(); render(); }
+  } catch { /* нет сети — список обновится при следующей синхронизации */ }
 }
 /** Владелец аккаунта — участник бюро: им подписываются сообщения и на него можно назначать карточки. */
 function ensureMe() {
@@ -847,6 +862,12 @@ function ensureMe() {
   let p = S.people.find((x) => x.id === id);
   if (!p) { p = { id, name: nick, title: 'участник', initials: nick.slice(0, 2).toUpperCase() }; S.people.push(p); }
   S.meId = id;
+  // заглушка «Вы» гостевого режима больше не нужна: её карточки переходят на аккаунт
+  const ph = SEED.meId;
+  if (ph !== id && S.people.some((x) => x.id === ph)) {
+    S.boards = JSON.parse(JSON.stringify(S.boards).replace(new RegExp(`"${ph}"`, 'g'), `"${id}"`));
+    S.people = S.people.filter((x) => x.id !== ph);
+  }
 }
 async function signIn(nick, password) {
   const n = normNick(nick);
