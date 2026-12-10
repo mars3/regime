@@ -11,7 +11,7 @@ const URL = 'file://' + (process.env.APP_HTML || path.join(__dirname, '..', 'ind
     await p.goto(URL + '#/b/b-stage?v=kanban'); await p.waitForTimeout(300);
     ok(await p.locator('.menu:not(.out)').count() === 0, n + ' menu closed at start');
     await p.click('.brand'); await p.waitForTimeout(200);
-    ok(await p.locator('.menu .mi').count() === 10, n + ' menu has 10 items');
+    ok(await p.locator('.menu .mi').count() === 11, n + ' menu has 11 items');
     const xs = await p.$$eval('.menu .mi', (els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     ok(new Set(xs).size === 1, n + ' items stacked vertically');
     await p.click('.menu [data-act=view][data-id=gantt]'); await p.waitForTimeout(200);
