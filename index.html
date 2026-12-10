@@ -779,7 +779,7 @@ async function sb(path, { method = 'GET', body, auth = true, headers = {}, keepa
   if (auth && session && session.expires_at * 1000 < Date.now() + 60e3) await refreshSession();
   let res;
   try {
-    res = await fetch(SB_URL + path, { method, keepalive,
+    res = await fetch(SB_URL + path, { method, keepalive, signal: AbortSignal.timeout?.(20e3),
       headers: { apikey: SB_KEY, 'Content-Type': 'application/json', ...(auth && session ? { Authorization: `Bearer ${session.access_token}` } : {}), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body) });
   } catch { throw Object.assign(new Error(AUTH_ERR.network), { code: 'network' }); }
@@ -801,7 +801,7 @@ function refreshSession() {
   if (refreshing) return refreshing;
   return refreshing = (async () => {
     try {
-      const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST',
+      const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', signal: AbortSignal.timeout?.(20e3),
         headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
       const t = await res.json().catch(() => null);
       if (res.ok && t?.access_token) setSession(t, session.nick);
@@ -857,7 +857,8 @@ async function signIn(nick, password) {
   // первый вход на этом устройстве: если в аккаунте пусто, pull() перенесёт туда текущие данные
   if (!readRec(localKey())) { S = guest; rec = { changedAt: 0, syncedAt: '' }; }
   ui.auth = null; store.del('regime-guest');
-  ensureMe(); persist(); render(); await pull();
+  ensureMe(); persist(); render();
+  pull(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
 }
 async function signUp(nick, password) {
   await sb('/rest/v1/rpc/register', { method: 'POST', auth: false, body: { p_nick: normNick(nick), p_password: password } });
@@ -1243,7 +1244,7 @@ function authPage() {
     ${up ? `<label class="lbl">Пароль ещё раз<input class="field" id="au-pw2" name="pw2" type="password" autocomplete="new-password" maxlength="72" required></label>
     <p class="xs muted">Ник: латиница, цифры, точка, _ или -. Почта не нужна — но и восстановить пароль без неё нельзя, запишите его.</p>` : ''}
     ${a.err ? `<p class="auth-err" role="alert">${esc(a.err)}</p>` : ''}
-    <button class="btn primary" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? 'Подождите…' : up ? 'Создать аккаунт' : 'Войти'}</button>
+    <button class="btn primary" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? `<span class="spin"></span> ${up ? 'Создаю аккаунт…' : 'Вхожу…'}` : up ? 'Создать аккаунт' : 'Войти'}</button>
     <button class="btn ghost sm" type="button" data-act="guest">Работать без входа — только на этом устройстве</button>
   </form></main>`;
 }
