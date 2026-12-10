@@ -1,0 +1,16 @@
+# Настройки Supabase CLI. Облачный проект: regime (ref aqkahreixgtmrsxjlyoq).
+# Связать: supabase link --project-ref aqkahreixgtmrsxjlyoq
+project_id = "regime"
+
+[api]
+schemas = ["public"]
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:8000"
+# Вход по нику: служебные адреса <ник>@users.regime.app не настоящие — письма не нужны
+[auth.email]
+enable_signup = true
+enable_confirmations = false

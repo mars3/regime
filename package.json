@@ -1,0 +1,13 @@
+{
+  "name": "regime",
+  "private": true,
+  "description": "regime — проектная доска со входом по нику и паролю (Supabase)",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node tests/run.js",
+    "test:live": "node tests/run.js --live"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,14 @@
+const { chromium } = require('playwright'); const fs = require('fs');
+(async () => { const b = await chromium.launch(); const s = await b.newPage(); const errs = [];
+  s.on('pageerror', e => errs.push(e.message));
+  await s.setContent('<iframe id=f sandbox="allow-scripts" style="width:1200px;height:850px"></iframe>');
+  await s.$eval('#f', (f, h) => { f.srcdoc = h; }, fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')); await s.waitForTimeout(600);
+  const f = s.frames()[1];
+  await f.fill('#au-nick', 'ab'); await f.fill('#au-pw', 'x'); await f.press('#au-pw', 'Enter'); await s.waitForTimeout(300);
+  console.log('enter validation', await f.locator('.auth-err').textContent().catch(() => '-'));
+  await f.fill('#au-nick', fs.readFileSync(require('path').join(__dirname, 'shots', 'qa_nick.txt'),'utf8')); await f.fill('#au-pw', 'wrongpass1'); await f.press('#au-pw', 'Enter');
+  await f.waitForSelector('.auth-err', { timeout: 15000 }); await s.waitForTimeout(2000); console.log('server err', await f.locator('.auth-err').textContent());
+  await f.click('[data-act=guest]');
+  await f.fill('.newboard input[name=title]', 'Песочная доска'); await f.press('.newboard input[name=title]', 'Enter'); await s.waitForTimeout(400);
+  console.log('board created', await f.evaluate(() => S.boards.some(x => x.title === 'Песочная доска')), 'on board', await f.locator('.kanban').count());
+  console.log('ERRORS', errs); await b.close(); })();
