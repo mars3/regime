@@ -628,6 +628,9 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .udot{position:absolute;top:-3px;left:22px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--tint);color:var(--on-tint);font-size:10px;font-weight:700;font-style:normal;display:grid;place-items:center;line-height:1;pointer-events:none}
 .udot[hidden]{display:none}
 @media (max-width:640px){.sheet.chat{height:85dvh}}
+.be-form{display:grid;gap:14px}
+.be-form textarea{resize:vertical;min-height:84px}
+.be-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
 @media (pointer:coarse){input:not(.title),textarea,select,.toolbar .search input,.toolbar select.field{font-size:16px}}
 </style>
 </head>
@@ -731,6 +734,7 @@ const ICONS = {
   chat: '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>',
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
   send: '<path d="M4.5 12 20 4.5 15.5 20l-3.5-6.5L4.5 12z"/><path d="m12 13.5 8-9"/>',
   left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
 };
@@ -1259,6 +1263,7 @@ function renderUnsafe() {
     }
   }
   if (ui.settings && !ui.auth) $app.insertAdjacentHTML('beforeend', settingsHTML());
+  if (ui.boardEdit && ctx && !ui.auth) $app.insertAdjacentHTML('beforeend', boardEditHTML());
   if (chat.open && session && !ui.auth) $app.insertAdjacentHTML('beforeend', chatHTML());
   putScroll($app, scroll); putFocus(focus); fitTitle(); fitChatInput(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
@@ -1394,7 +1399,7 @@ function putFocus(f) {
 function grabScroll(root) { const m = {}; root.querySelectorAll('[data-scroll]').forEach((el) => { m[el.dataset.scroll] = [el.scrollLeft, el.scrollTop]; }); return m; }
 function putScroll(root, m) { root.querySelectorAll('[data-scroll]').forEach((el) => { const v = m[el.dataset.scroll]; if (v) { el.scrollLeft = v[0]; el.scrollTop = v[1]; } }); }
 function resetBoardUi(id) {
-  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false;
+  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false;
   ui.ai = { busy: false, q: '', answer: '', error: '', sources: [], found: [] };
   const t = new Date(); ui.cal = { y: t.getFullYear(), m: t.getMonth(), sel: iso(t) };
 }
@@ -1466,6 +1471,24 @@ function settingsHTML() {
         <span class="tp tp-${id}" aria-hidden="true"><i></i><i></i><i></i></span>
         <b>${name}${icon('check', 16)}</b><span class="xs muted">${note}</span></button>`).join('')}</div>
     <p class="set-note">Сохраняется на этом устройстве.</p>
+  </section>`;
+}
+function boardEditHTML() {
+  const b = ctx?.b; if (!b) return '';
+  return `<div class="scrim" data-act="board-edit-close" data-enter="be-scrim"></div>
+  <section class="settings board-edit glass" role="dialog" aria-modal="true" aria-labelledby="be-h" tabindex="-1" data-enter="board-edit">
+    <div class="set-head"><h2 id="be-h">Доска</h2><button class="btn icon sm ghost" type="button" data-act="board-edit-close" aria-label="Закрыть">${icon('close', 18)}</button></div>
+    <form class="be-form" data-form="board-edit">
+      <label class="lbl">Название<input class="field" id="be-title" name="title" value="${esc(b.title)}" maxlength="120" required autocomplete="off" enterkeyhint="done"></label>
+      <label class="lbl">Описание<textarea class="field" id="be-blurb" name="blurb" rows="3" maxlength="500" placeholder="Коротко: о чём доска">${esc(b.blurb || '')}</textarea></label>
+      <p class="xs muted">${isTeam(b) ? 'Доска бюро: изменения увидят все участники.' : 'Личная доска: её видите только вы.'} Колонки переименовываются, добавляются и убираются прямо на доске.</p>
+      <div class="be-actions">
+        ${canArchive(b) ? `<button class="btn ghost" type="button" data-act="archive-board">${icon('archive', 16)} В архив</button>` : ''}
+        <span style="flex:1"></span>
+        <button class="btn" type="button" data-act="board-edit-close">Отмена</button>
+        <button class="btn primary" type="submit">Сохранить</button>
+      </div>
+    </form>
   </section>`;
 }
 function setTheme(t) {
@@ -1614,6 +1637,7 @@ function boardPage() {
       </div>
       <div class="actions">
         ${g ? '' : `<button class="btn primary" type="button" data-act="new-card">${icon('plus')} Карточка</button>`}
+        ${g ? '' : `<button class="btn icon" type="button" data-act="board-edit" title="Изменить доску" aria-label="Изменить название и описание доски">${icon('edit')}</button>`}
         <button class="btn" type="button" data-act="toggle-side" aria-expanded="${ui.sideOpen}">${icon('spark')} Спросить</button>
         <button class="btn icon hide-m" type="button" data-act="export" title="Скачать JSON" aria-label="Скачать доску в JSON">${icon('down')}</button>
         ${g || !canArchive(ctx.b) ? '' : `<button class="btn icon hide-m" type="button" data-act="archive-board" title="В архив" aria-label="Отправить доску в архив">${icon('archive')}</button>`}
@@ -1963,7 +1987,9 @@ const CLICK = {
     if (ui.sideOpen && side) leave('#side', 280);
     ui.sideOpen = !ui.sideOpen; side?.classList.toggle('open', ui.sideOpen);
     if (ui.sideOpen && side) adopt(side, 'side'); },
-  'archive-board': async () => { if (await confirmBox(`Отправить «${ctx.b.title}» в архив? Вернуть можно со списка досок.`)) { commit(() => A.archiveBoard(ctx.b, true)); go('#/'); toast('Доска в архиве'); } },
+  'board-edit': () => { ui.boardEdit = true; render(); const t = document.getElementById('be-title'); t?.focus(); t?.select(); },
+  'board-edit-close': () => { leave('.board-edit, .scrim[data-enter="be-scrim"]', 200); ui.boardEdit = false; render(); document.querySelector('[data-act=board-edit]')?.focus({ preventScroll: true }); },
+  'archive-board': async () => { if (ui.boardEdit) { leave('.board-edit, .scrim[data-enter="be-scrim"]', 200); ui.boardEdit = false; render(); } if (await confirmBox(`Отправить «${ctx.b.title}» в архив? Вернуть можно со списка досок.`)) { commit(() => A.archiveBoard(ctx.b, true)); go('#/'); toast('Доска в архиве'); } },
   'f-late': () => { ui.f.late = !ui.f.late; render(); },
   'f-guest': () => { ui.f.guest = !ui.f.guest; render(); },
   'col-toggle': (el) => commit(() => A.toggleColumn(ctx.b, el.dataset.id), 'view'),
@@ -2008,6 +2034,14 @@ const SUBMIT = {
       chatPaint(); chatToEnd();
     } catch (e) { toast(e.code === 'too_many_messages' ? 'Слишком много сообщений подряд. Подождите минуту' : `Ошибка: сообщение не отправлено — ${e.message}`); }
     finally { chat.sending = false; }
+  },
+  'board-edit': (f) => {
+    const b = ctx?.b; if (!b) return;
+    const title = f.title.value.trim(), blurb = f.blurb.value.trim();
+    if (!title) { f.title.focus(); return; }
+    leave('.board-edit, .scrim[data-enter="be-scrim"]', 200); ui.boardEdit = false;
+    if (title !== b.title || blurb !== (b.blurb || '')) { commit(() => { b.title = title; b.blurb = blurb; touch(b); }); toast('Доска обновлена'); } else render();
+    document.querySelector('[data-act=board-edit]')?.focus({ preventScroll: true });
   },
   'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board')); go(href(id)); },
   'add-column': (f) => commit(() => A.addColumn(ctx.b, f.title.value), 'view'),
@@ -2080,6 +2114,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
     if (ui.settings) { CLICK['settings-close'](); return; }
+    if (ui.boardEdit) { CLICK['board-edit-close'](); return; }
     if (chat.open) { CLICK[chat.with ? 'chat-back' : 'chat-close'](); return; }
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
     if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
