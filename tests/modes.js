@@ -23,7 +23,7 @@ const fs = require('fs');
     await c('[data-act=f-late]'); await c('[data-act=view][data-id=calendar]'); await c('[data-act=f-late]');
     await c('[data-act=space][data-id=personal]'); await c('a.tile >> nth=0');
     for (const v of ['stars','kanban']) await c(`[data-act=view][data-id=${v}]`);
-    await c('[data-act=toggle-side]'); await c('[data-act=side-tab][data-id=files]');
+    await c('[data-act=open-side][data-id=ask]'); await c('[data-act=side-tab][data-id=files]');
     console.log(name, sb, errs.length ? errs : 'OK');
     }
   }

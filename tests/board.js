@@ -50,6 +50,7 @@ const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSyn
   await page.click('[data-act=view][data-id=stars]');
   await page.locator('.node').first().click();
   // AI ask
+  await page.click('[data-act=open-side][data-id=ask]'); await page.waitForTimeout(200);
   await page.click('[data-act=ask] >> nth=0');
   await page.waitForTimeout(200);
   console.log('ai err', await page.locator('.err').textContent(), 'found', await page.locator('.src li').count());

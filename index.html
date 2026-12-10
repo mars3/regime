@@ -265,31 +265,38 @@ details[open] summary::before{transform:rotate(90deg)}
 .crumb{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);text-decoration:none;min-height:36px;font-weight:400}
 .banner{margin-top:14px;padding:12px 16px;border-radius:var(--r-md);display:flex;gap:10px;align-items:center;font-size:14px}
 .toolbar{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px;border-radius:var(--r-lg);position:sticky;top:72px;z-index:20}
-.toolbar .search{flex:1 1 220px;min-width:180px;padding-left:12px;background:var(--glass-lite);border:1px solid var(--glass-border)}
+.toolbar .search{flex:1 1 130px;min-width:130px;padding-left:12px;background:var(--glass-lite);border:1px solid var(--glass-border)}
 .toolbar .search input{min-height:40px;font-size:14.5px}
 .toolbar select.field{width:auto;min-height:40px;border-radius:999px;padding:0 34px 0 14px;font-size:13.5px}
 .views{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .views::-webkit-scrollbar{display:none}
 .views button{display:inline-flex;align-items:center;gap:7px}
 .views svg{width:17px;height:17px}
-.layout{display:grid;gap:18px;margin-top:18px;grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+.layout{display:grid;gap:18px;margin-top:18px;grid-template-columns:minmax(0,1fr);align-items:start}
+.tb-side{display:flex;gap:8px;margin-left:auto}
+.tb-side .chip svg{width:15px;height:15px}
+.views button[aria-selected="false"] .vl{display:none}
+.views button[aria-selected="false"]{padding:0 12px}
 .layout.noside{grid-template-columns:minmax(0,1fr)}
-.side{position:sticky;top:140px;max-height:calc(100dvh - 160px);display:flex;flex-direction:column;overflow:hidden}
+.side{position:fixed;z-index:45;top:var(--side-top,150px);right:max(16px,calc((100vw - 1240px) / 2 + 8px));width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 170px);display:none;flex-direction:column;overflow:hidden;background:var(--glass-strong);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
+.side.open{display:flex;animation:pop-in .22s var(--ease-out);transform-origin:top right}
+.side.open.out{animation:out-up .18s var(--ease-out) forwards}
 .side-body{overflow-y:auto;overscroll-behavior:contain;padding:14px;display:grid;gap:12px;align-content:start}
 .side-head{display:flex;align-items:center;gap:8px;padding:10px 10px 0 14px}
-.side-close{display:none}
+.side-close{display:inline-flex;margin-left:auto}
 @media (max-width:980px){
   .layout{grid-template-columns:minmax(0,1fr)}
-  .side{position:fixed;z-index:45;left:10px;right:10px;bottom:calc(10px + var(--safe-b));top:auto;max-height:78dvh;display:none;border-radius:var(--r-xl);background:var(--glass-strong)}
+  .side{left:10px;right:10px;width:auto;bottom:calc(10px + var(--safe-b));top:auto;max-height:78dvh;border-radius:var(--r-xl)}
   .side.open{display:flex;animation:sheet-up .45s var(--ease-drawer)}
   .side.open.out{animation:sheet-down .26s var(--ease-out) forwards}
-  .side-close{display:inline-flex;margin-left:auto}
 }
 @media (max-width:720px){
   .toolbar{top:66px;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--glass-strong)} /* иначе fixed-док привязался бы к панели */
   .toolbar .views{display:none} /* на телефоне виды — в меню под иконкой приложения */
   .view-now{display:inline-flex}
-  .toolbar .search{flex-basis:100%}
+  .toolbar .search{flex-basis:100%;order:2}
+  .toolbar > select.field,.toolbar > .chip{order:3}
+  .tb-side{order:1}
   .toolbar select.field{flex:1;min-width:0}
   .toolbar .chip{padding:0 11px}
   .bhead .actions .hide-m{display:none}
@@ -1952,7 +1959,6 @@ function boardPage() {
       <div class="actions">
         ${g ? '' : `<button class="btn primary" type="button" data-act="new-card">${icon('plus')} Карточка</button>`}
         ${g ? '' : `<button class="btn icon" type="button" data-act="board-edit" title="Изменить доску" aria-label="Изменить название и описание доски">${icon('edit')}</button>`}
-        <button class="btn" type="button" data-act="toggle-side" aria-expanded="${ui.sideOpen}">${icon('spark')} Спросить</button>
         <button class="btn icon hide-m" type="button" data-act="export" title="Скачать JSON" aria-label="Скачать доску в JSON">${icon('down')}</button>
         ${g || !canArchive(ctx.b) ? '' : `<button class="btn icon hide-m" type="button" data-act="archive-board" title="В архив" aria-label="Отправить доску в архив">${icon('archive')}</button>`}
       </div>
@@ -1961,7 +1967,7 @@ function boardPage() {
     <div class="toolbar glass">
       <button class="btn sm view-now" type="button" data-act="menu" aria-label="${VIEWS.find(([k]) => k === view)?.[1] ?? ''} — сменить вид">${icon(view, 17)}${VIEWS.find(([k]) => k === view)?.[1] ?? ''}${icon('chev', 15)}</button>
       <nav class="views seg" role="tablist" aria-label="Представление">${VIEWS.map(([k, n]) =>
-        `<button type="button" role="tab" data-act="view" data-id="${k}" aria-selected="${view === k}">${icon(k)}<span class="vl">${n}</span></button>`).join('')}</nav>
+        `<button type="button" role="tab" data-act="view" data-id="${k}" aria-selected="${view === k}" title="${n}">${icon(k)}<span class="vl">${n}</span></button>`).join('')}</nav>
       <label class="search">${icon('search', 17)}<span class="sr">Фильтр по тексту</span>
         <input id="f-q" data-in="f-q" type="search" value="${esc(ui.f.q)}" placeholder="Фильтр" autocomplete="off" enterkeyhint="search"></label>
       <select class="field" id="f-who" data-ch="f-who" aria-label="Участник">
@@ -1969,6 +1975,8 @@ function boardPage() {
       </select>
       <button class="chip" type="button" data-act="f-late" aria-pressed="${ui.f.late}">Просрочено</button>
       <button class="chip" type="button" data-act="f-guest" aria-pressed="${g}">${icon(g ? 'eyeoff' : 'eye', 15)} Как гость</button>
+      <div class="tb-side">${[['ask', 'spark', 'Спросить'], ['files', 'file', `Файлы · ${S.files.filter((f) => f.boardId === b.id).length}`]].map(([id, ic, n]) =>
+        `<button class="chip" type="button" data-act="open-side" data-id="${id}" aria-controls="side" aria-expanded="${ui.sideOpen && ui.side === id}" aria-pressed="${ui.sideOpen && ui.side === id}">${icon(ic, 15)} ${n}</button>`).join('')}</div>
     </div>
     <div class="layout">
       <section id="view" data-enter="v:${esc(b.id)}:${view}" aria-label="${esc(VIEWS.find(([k]) => k === view)?.[1] || '')}">${viewHTML()}</section>
@@ -2141,6 +2149,20 @@ function excerpt(b, c) {
     c.checks.length ? `Чек-лист: ${c.checks.map((k) => `${k.done ? 'да' : 'нет'} ${k.text}`).join('; ')}` : '',
     c.notes.map((n) => n.text).join(' ')].filter(Boolean).join('\n').slice(0, 380);
 }
+/** Панель «Спросить / Файлы» всплывает поверх доски и не отнимает места у колонок. */
+function sideMark() {
+  document.querySelectorAll('[data-act=open-side]').forEach((x) => { const on = String(ui.sideOpen && x.dataset.id === ui.side); x.setAttribute('aria-expanded', on); x.setAttribute('aria-pressed', on); });
+}
+function sideSet(open, tab) {
+  const side = document.getElementById('side'); if (tab) ui.side = tab;
+  if (!open && ui.sideOpen && side) leave('#side', 220);
+  ui.sideOpen = open; side?.classList.toggle('open', open);
+  if (open && side) { // всплывает сразу под панелью фильтров, не закрывая её
+    side.style.setProperty('--side-top', `${Math.round(Math.max(80, (document.querySelector('.toolbar')?.getBoundingClientRect().bottom || 140) + 10))}px`);
+    refresh('side'); adopt(side, 'side');
+  }
+  sideMark();
+}
 function sideHTML() {
   const { b } = ctx, files = S.files.filter((f) => f.boardId === b.id), a = ui.ai;
   const tabs = `<div class="side-head"><div class="seg" role="tablist">
@@ -2299,12 +2321,13 @@ const CLICK = {
   'close-card': () => { leave('.scrim[data-enter="sheet-scrim"], .sheet:not(.chat)', 280); setView(ctx.view, ''); },
   'new-card': (el) => newCard(el.dataset.c),
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
-  'toggle-side': () => {
-    if (matchMedia('(min-width: 981px)').matches) { ui.side = 'ask'; refresh('side'); document.getElementById('ai-q')?.focus(); return; }
-    const side = document.getElementById('side');
-    if (ui.sideOpen && side) leave('#side', 280);
-    ui.sideOpen = !ui.sideOpen; side?.classList.toggle('open', ui.sideOpen);
-    if (ui.sideOpen && side) adopt(side, 'side'); },
+  'open-side': (el) => {
+    const t = el.dataset.id;
+    if (ui.sideOpen && ui.side === t) { sideSet(false); return; }
+    sideSet(true, t);
+    (t === 'ask' ? document.getElementById('ai-q') : document.querySelector('#side [role=tab][aria-selected="true"]'))?.focus({ preventScroll: true });
+  },
+  'toggle-side': () => { const t = ui.side; sideSet(!ui.sideOpen); if (!ui.sideOpen) document.querySelector(`[data-act=open-side][data-id="${t}"]`)?.focus({ preventScroll: true }); },
   pc: () => { ui.menu = false; go(`#/prod/${pcClampYear(new Date().getFullYear())}`); document.getElementById('main')?.focus({ preventScroll: true }); },
   'pc-year': (el) => go(`#/prod/${el.dataset.id}`),
   'pc-mode': (el) => { pc.six = el.dataset.id === 'six'; pcCache.clear(); pcSave(); render(); document.querySelector('.pc-mode [aria-checked="true"]')?.focus(); },
@@ -2338,7 +2361,7 @@ const CLICK = {
   cal: (el) => { ui.calDir = Number(el.dataset.id); const d = new Date(ui.cal.y, ui.cal.m + Number(el.dataset.id), 1); ui.cal.y = d.getFullYear(); ui.cal.m = d.getMonth(); refresh('view'); },
   'cal-day': (el) => { ui.cal.sel = el.dataset.id; refresh('view'); },
   star: (el) => { ui.star = ui.star === el.dataset.id ? null : el.dataset.id; refresh('view'); },
-  'side-tab': (el) => { ui.side = el.dataset.id; refresh('side'); },
+  'side-tab': (el) => { ui.side = el.dataset.id; refresh('side'); sideMark(); document.querySelector(`#side [data-act=side-tab][data-id="${ui.side}"]`)?.focus(); },
   ask: (el) => ask(el.dataset.q),
   file: (el) => { const f = S.files.find((x) => x.id === el.dataset.id); if (f) go(href(ctx.b.id, ctx.view, f.cardId || ''), true); },
   label: (el) => { const c = curCard(), id = el.dataset.id; commit(() => A.updateCard(ctx.b, c.id, { labelIds: c.labelIds.includes(id) ? c.labelIds.filter((x) => x !== id) : [...c.labelIds, id] })); },
@@ -2426,6 +2449,7 @@ document.addEventListener('click', (e) => {
   // Отправку форм ведём сами: в песочнице без allow-forms браузер её блокирует
   const sub = e.target.closest('button[type=submit]');
   if (sub && sub.form?.dataset.form) { e.preventDefault(); if (!sub.disabled) runSubmit(sub.form); return; }
+  if (ui.sideOpen && !e.target.closest('#side, [data-act=open-side], .sheet, .confirm, .toast')) sideSet(false);
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled && CLICK[el.dataset.act]) CLICK[el.dataset.act](el, e);
 }, true);
@@ -2509,7 +2533,7 @@ document.addEventListener('keydown', (e) => {
     if (chat.open) { CLICK[chat.with ? 'chat-back' : 'chat-close'](); return; }
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
     if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
-    if (ui.sideOpen) { CLICK['toggle-side'](); document.querySelector('[data-act=toggle-side]')?.focus(); return; }
+    if (ui.sideOpen) { CLICK['toggle-side'](); return; }
   }
   if (e.key === 'Tab') { // фокус не уходит из открытого модального окна
     const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.settings:not(.out)') || document.querySelector('.chat:not(.out)') || document.querySelector('.sheet:not(.out)');
