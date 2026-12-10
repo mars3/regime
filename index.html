@@ -183,7 +183,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .top{position:sticky;top:0;z-index:30;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
 .top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 14px;border-radius:999px}
 .menu-scrim{position:fixed;inset:0;z-index:1}
-body:has(.menu) .fab{display:none}
+body:has(.menu) .fab,body:has(#side.open) .fab{display:none}
 .menu{position:absolute;z-index:2;left:12px;top:calc(100% + 8px);width:min(290px,calc(100vw - 24px));max-height:calc(100dvh - 110px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;
   padding:8px;display:grid;gap:2px;border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(74,62,110,.94),rgba(38,44,84,.95));box-shadow:0 24px 60px rgba(4,6,20,.55),inset 0 1px 0 rgba(255,255,255,.14);transform-origin:top left;animation:pop-in .2s var(--ease-out)}
 .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border-radius:15px;font-size:15px;text-align:left;transition:background .15s}
@@ -278,7 +278,7 @@ details[open] summary::before{transform:rotate(90deg)}
 .views button[aria-selected="false"] .vl{display:none}
 .views button[aria-selected="false"]{padding:0 12px}
 .layout.noside{grid-template-columns:minmax(0,1fr)}
-.side{position:fixed;z-index:45;top:var(--side-top,150px);right:max(16px,calc((100vw - 1240px) / 2 + 8px));width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 170px);display:none;flex-direction:column;overflow:hidden;background:var(--glass-strong);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
+.side{position:fixed;z-index:45;top:var(--side-top,150px);right:max(16px,calc((100vw - 1240px) / 2 + 8px));width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - var(--side-top,150px) - 16px);display:none;flex-direction:column;overflow:hidden;background:var(--glass-strong);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
 .side.open{display:flex;animation:pop-in .22s var(--ease-out);transform-origin:top right}
 .side.open.out{animation:out-up .18s var(--ease-out) forwards}
 .side-body{overflow-y:auto;overscroll-behavior:contain;padding:14px;display:grid;gap:12px;align-content:start}
@@ -713,6 +713,19 @@ table.pc-tab{min-width:560px;font-variant-numeric:tabular-nums}
 .pf-pw[open] summary::before{transform:rotate(90deg)}
 .pf-pw summary::-webkit-details-marker{display:none}
 .pf-out{margin-top:14px;border-top:1px solid var(--hair);padding-top:12px}
+.chat-ai{display:grid;gap:10px}
+.side-foot{flex-shrink:0;display:grid;gap:6px;justify-items:start;padding:10px 14px 12px;border-top:1px solid var(--glass-border)}
+.side-foot form{width:100%}
+.msg{font-size:14px;line-height:1.5;overflow-wrap:anywhere;min-width:0}
+.msg.me{justify-self:end;max-width:88%;padding:8px 12px;border-radius:14px 14px 4px 14px;background:var(--tint-soft);white-space:pre-wrap}
+.msg.bot{display:grid;gap:6px}
+.msg-text{white-space:pre-wrap}
+.msg-text code{font-size:12.5px;padding:1px 5px;border-radius:6px;background:var(--glass-lite)}
+.msg-tools{display:flex;flex-wrap:wrap;gap:6px}
+.tool-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--glass-lite);border:1px solid var(--glass-border);color:var(--muted)}
+.tool-chip .spin{width:11px;height:11px;border-width:1.5px}
+.tool-chip.bad{color:var(--warn)}
+.msg[data-enter]{animation:blur-in .35s var(--ease-out)}
 @media (pointer:coarse){input:not(.title),textarea,select,.toolbar .search input,.toolbar select.field{font-size:16px}}
 </style>
 </head>
@@ -766,11 +779,14 @@ const QUICK = {
   notes: ['Чем известковая штукатурка лучше акрила здесь?', 'Что можно менять в буферной зоне?'],
 };
 const AI_ERR = {
-  unavailable: 'ИИ сейчас недоступен. Доска, файлы и сроки работают как обычно.',
+  guest: 'ИИ отвечает только после входа: он читает доски бюро от вашего имени. Пока — что нашлось в карточках этой доски.',
+  not_configured: 'ИИ ещё не подключён: в Supabase нужно добавить секрет XAI_API_KEY. Пока — что нашлось в карточках этой доски.',
+  rate_limited: 'Лимит вопросов: 20 в час и 100 в сутки. Попробуйте позже.',
+  not_authenticated: 'Сессия истекла. Войдите заново и спросите ещё раз.',
   provider: 'Сервис не ответил. Спросите ещё раз.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
-  bad: 'Такой запрос не отправляем.',
 };
+const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку' };
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
@@ -1689,7 +1705,7 @@ function grabScroll(root) { const m = {}; root.querySelectorAll('[data-scroll]')
 function putScroll(root, m) { root.querySelectorAll('[data-scroll]').forEach((el) => { const v = m[el.dataset.scroll]; if (v) { el.scrollLeft = v[0]; el.scrollTop = v[1]; } }); }
 function resetBoardUi(id) {
   ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false;
-  ui.ai = { busy: false, q: '', answer: '', error: '', sources: [], found: [] };
+  aiStop(); ui.ai = aiFresh();
   const t = new Date(); ui.cal = { y: t.getFullYear(), m: t.getMonth(), sel: iso(t) };
 }
 let toastTimer = 0;
@@ -2174,18 +2190,25 @@ function sideHTML() {
       `<li><button class="row" type="button" data-act="file" data-id="${f.id}"><span style="display:flex;gap:8px;align-items:center;min-width:0">${icon('file')}<span style="overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span></span><span class="xs muted">${esc(f.kind.toUpperCase())} · ${esc(f.size)}</span></button></li>`).join('')}</ul>`
       : '<p class="empty">Файлов на этой доске нет.</p>'}</div>`;
   }
-  return `${tabs}<div class="side-body">
-    <p class="xs muted">В контекст идут только открытые карточки этой доски, скрытые не уходят. </p>
-    <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}" ${a.busy ? 'disabled' : ''}>${esc(q)}</button>`).join('')}</div>
-    <form class="inline" data-form="ask"><input class="field" id="ai-q" name="q" enterkeyhint="send" maxlength="400" placeholder="Вопрос по этой доске" aria-label="Вопрос по доске" value="${esc(a.q)}">
-      <button class="btn primary icon" type="submit" ${a.busy ? 'disabled' : ''} aria-label="Спросить">${a.busy ? '<span class="spin"></span>' : icon('spark')}</button></form>
-    ${a.busy ? '<p class="small muted">Смотрю карточки…</p>' : ''}
-    ${a.error ? `<p class="err">${esc(a.error)}</p>` : ''}
-    ${a.answer ? `<div class="answer lite" data-enter="a:${a.answer.length}:${esc(a.answer.slice(0, 16))}">${esc(a.answer)}</div>` : ''}
-    ${a.found.length ? `<div><p class="small" style="font-weight:600;margin-bottom:4px">Нашёл в карточках сам:</p><ul class="src">${a.found.map((c) =>
-      `<li><button type="button" data-act="open-card" data-id="${c.id}">${icon('link', 15)} ${esc(c.title)}</button></li>`).join('')}</ul></div>` : ''}
-    ${a.sources.length ? `<details><summary class="xs">Что ушло в контекст · ${a.sources.length}</summary><ul class="src">${a.sources.map((s) =>
-      `<li><button type="button" data-act="open-card" data-id="${s.id}">${esc(s.title)}</button></li>`).join('')}</ul></details>` : ''}
+  const msgs = a.msgs.map((m, i) => m.role === 'user'
+    ? `<div class="msg me" data-enter="m:${i}">${esc(m.text)}</div>`
+    : `<div class="msg bot${i === a.msgs.length - 1 ? ' last' : ''}" data-enter="m:${i}">
+        ${m.tools.length ? `<div class="msg-tools">${m.tools.map((t) => `<span class="tool-chip${t.ok === false ? ' bad' : ''}">${t.ok == null ? '<span class="spin"></span>' : icon(t.ok ? 'check' : 'close', 12)} ${esc(AI_TOOL[t.name] || t.name)}</span>`).join('')}</div>` : ''}
+        <div class="msg-text">${m.text ? mdLite(m.text) : (a.busy && i === a.msgs.length - 1 ? '<span class="muted">Думаю…</span>' : '')}</div>
+        ${m.error ? `<p class="err">${esc(m.error)}</p>` : ''}
+        ${m.found?.length ? `<div><p class="small" style="font-weight:600;margin:6px 0 4px">Нашёл в карточках сам:</p><ul class="src">${m.found.map((c) =>
+          `<li><button type="button" data-act="open-card" data-id="${c.id}">${icon('link', 15)} ${esc(c.title)}</button></li>`).join('')}</ul></div>` : ''}
+      </div>`).join('');
+  return `${tabs}<div class="side-body" data-scroll="ai">
+    ${a.msgs.length ? `<div class="chat-ai" aria-live="polite">${msgs}</div>`
+      : `<p class="xs muted">${session ? 'Grok читает доски, карточки, файлы и календарь бюро. Скрытые карточки ему не передаются, менять он ничего не может.' : 'Войдите, чтобы спрашивать ИИ. Без входа ищу по карточкам этой доски.'}</p>
+    <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+  </div>
+  <div class="side-foot">
+    <form class="inline" data-form="ask"><input class="field" id="ai-q" name="q" enterkeyhint="send" maxlength="2000" autocomplete="off" placeholder="${a.msgs.length ? 'Уточните или спросите ещё' : 'Вопрос о проекте'}" aria-label="Вопрос ИИ" value="${esc(a.q)}">
+      ${a.busy ? `<button class="btn icon" type="button" data-act="ai-stop" aria-label="Остановить ответ">${icon('close')}</button>`
+        : `<button class="btn primary icon" type="submit" aria-label="Спросить">${icon('spark')}</button>`}</form>
+    ${a.msgs.length && !a.busy ? '<button class="btn ghost sm" type="button" data-act="ai-new">Новый разговор</button>' : ''}
   </div>`;
 }
 /** Локальный поиск-подсказка: работает без ИИ. */
@@ -2201,24 +2224,71 @@ function localFind(q, b) {
     return { c, s };
   }).filter((x) => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 4).map((x) => x.c);
 }
+/** Маленький markdown: **жирный**, `код`, списки «- » и «1. » — остальное как текст. */
+function mdLite(t) {
+  return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ');
+}
+function aiFresh() { return { busy: false, q: '', msgs: [], ctrl: null }; }
+/** Перерисовать панель, не потеряв то, что человек уже набирает в поле. */
+function aiRefresh() { const i = document.getElementById('ai-q'); if (i) ui.ai.q = i.value; refresh('side'); }
+function aiStop() { ui.ai?.ctrl?.abort(); }
+/** Последний ответ дописывается прямо в DOM — без перерисовки всей панели на каждый кусок текста. */
+function aiPaint(m) {
+  const el = document.querySelector('#side .msg.last .msg-text');
+  if (!el) return aiRefresh();
+  el.innerHTML = mdLite(m.text);
+  const box = el.closest('.side-body'); if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+}
+function aiScrollEnd() { const box = document.querySelector('#side .side-body'); if (box) box.scrollTop = box.scrollHeight; }
+/** Вопрос к Grok через Edge Function ask (ключ xAI только на сервере). Ответ приходит потоком SSE. */
 async function ask(q) {
-  q = q.trim(); const a = ui.ai, b = ctx?.b;
+  q = String(q || '').trim().slice(0, 2000); const a = ui.ai, b = ctx?.b;
   if (!q || a.busy || !b) return;
-  Object.assign(a, { q, answer: '', error: '', sources: [], found: [] });
-  const sources = b.cards.filter((c) => !c.hidden).map((c) => ({ id: c.id, title: c.title, excerpt: excerpt(b, c) }));
-  a.busy = true; refresh('side');
+  // В историю — только удачные пары «вопрос → ответ», последние 10.
+  const history = a.msgs.flatMap((m, i) => (m.role === 'assistant' && m.text.trim() && !m.error ? [a.msgs[i - 1], m] : []))
+    .slice(-20).map((m) => ({ role: m.role, content: m.text.slice(0, 6000) }));
+  const me = { role: 'user', text: q }, bot = { role: 'assistant', text: '', tools: [], error: '', found: [] };
+  a.msgs.push(me, bot); a.q = ''; a.busy = true;
+  refresh('side'); aiScrollEnd();
+  const fail = (code) => { bot.error = AI_ERR[code] || AI_ERR.provider; if (['guest', 'not_configured', 'provider'].includes(code)) bot.found = localFind(q, b); };
   try {
-    // Подключение модели: window.REGIME_AI = async ({question, today, sources}) => ({ok:true, text})
-    const aiFn = window.REGIME_AI || window.KONTUR_AI;
-    const res = typeof aiFn === 'function'
-      ? await aiFn({ question: q.slice(0, 400), today: iso(), sources })
-      : { ok: false, error: 'unavailable' };
-    if (!res || !res.ok) { a.error = AI_ERR[res?.error] ?? AI_ERR.provider; a.found = localFind(q, b); }
-    else if (!String(res.text || '').trim()) a.error = AI_ERR.empty;
-    else { a.answer = res.text; a.sources = sources; }
-  } catch { a.error = AI_ERR.provider; a.found = localFind(q, b); }
-  a.busy = false;
-  if (ctx?.b === b) refresh('side');
+    if (!session) { fail('guest'); return; }
+    if (session.expires_at * 1000 < Date.now() + 60e3) await refreshSession();
+    a.ctrl = new AbortController();
+    const res = await fetch(`${SB_URL}/functions/v1/ask`, { method: 'POST', signal: a.ctrl.signal,
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: q, history, path: `/b/${b.id}` }) });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      fail(res.status === 401 ? 'not_authenticated' : res.status === 429 ? 'rate_limited' : e.error === 'not_configured' ? 'not_configured' : 'provider'); return;
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', ended = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, k); buf = buf.slice(k + 2);
+        const ev = block.match(/^event: (.+)$/m)?.[1], raw = block.match(/^data: (.*)$/m)?.[1];
+        let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch { continue; }
+        if (ev === 'delta') { bot.text += d.text || ''; aiPaint(bot); }
+        else if (ev === 'tool') { bot.tools.push({ name: d.name, ok: null }); aiRefresh(); }
+        else if (ev === 'tool_result') { const t = bot.tools.find((x) => x.name === d.name && x.ok == null); if (t) t.ok = !!d.ok; aiRefresh(); }
+        else if (ev === 'error') { ended = true; if (d.error !== 'aborted') fail('provider'); }
+        else if (ev === 'done') ended = true;
+      }
+    }
+    if (!ended && !bot.error) fail('provider');
+    else if (ended && !bot.error && !bot.text.trim()) fail('empty');
+  } catch (e) {
+    if (e?.name !== 'AbortError') fail('provider');
+  } finally {
+    if (a.ctrl?.signal.aborted && !bot.text) bot.error = 'Остановлено.';
+    a.busy = false; a.ctrl = null;
+    if (ui.ai === a && ctx?.b === b) { aiRefresh(); aiScrollEnd(); }
+  }
 }
 
 /* — Card sheet — */
@@ -2363,6 +2433,8 @@ const CLICK = {
   star: (el) => { ui.star = ui.star === el.dataset.id ? null : el.dataset.id; refresh('view'); },
   'side-tab': (el) => { ui.side = el.dataset.id; refresh('side'); sideMark(); document.querySelector(`#side [data-act=side-tab][data-id="${ui.side}"]`)?.focus(); },
   ask: (el) => ask(el.dataset.q),
+  'ai-stop': () => aiStop(),
+  'ai-new': () => { aiStop(); ui.ai = aiFresh(); refresh('side'); document.getElementById('ai-q')?.focus({ preventScroll: true }); },
   file: (el) => { const f = S.files.find((x) => x.id === el.dataset.id); if (f) go(href(ctx.b.id, ctx.view, f.cardId || ''), true); },
   label: (el) => { const c = curCard(), id = el.dataset.id; commit(() => A.updateCard(ctx.b, c.id, { labelIds: c.labelIds.includes(id) ? c.labelIds.filter((x) => x !== id) : [...c.labelIds, id] })); },
   'check-del': (el, e) => { e.preventDefault(); commit(() => A.removeCheck(curCard(), el.dataset.id)); },

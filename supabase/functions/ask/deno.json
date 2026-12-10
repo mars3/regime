@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "openai": "npm:openai@7.72.0"
+  }
+}

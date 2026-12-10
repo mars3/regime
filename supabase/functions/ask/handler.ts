@@ -1,0 +1,109 @@
+// POST /functions/v1/ask — чат с Grok о проекте.
+// Браузер → эта функция → Grok (Responses API) ⇄ инструменты → поток ответа обратно в браузер (SSE).
+// Ключ XAI_API_KEY живёт только в секретах Supabase Edge Functions и в браузер не попадает.
+import OpenAI from 'openai';
+import { SYSTEM_PROMPT } from './prompt.ts';
+import { TOOLS, runTool, type Ctx } from './tools.ts';
+
+type Env = Record<string, string | undefined>;
+const MAX_ROUNDS = 6; // сколько раз подряд модель может звать инструменты, прежде чем обязана ответить
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+function readBody(b: unknown) {
+  const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
+  const message = typeof o.message === 'string' ? o.message.trim() : '';
+  if (message.length < 1 || message.length > 2000) throw new Error('message: от 1 до 2000 символов');
+  const history = Array.isArray(o.history) ? o.history : [];
+  if (history.length > 20) throw new Error('history: не больше 20 сообщений');
+  const turns = history.map((m) => {
+    const x = (m || {}) as Record<string, unknown>;
+    if ((x.role !== 'user' && x.role !== 'assistant') || typeof x.content !== 'string' || x.content.length > 6000) throw new Error('history: { role: user|assistant, content ≤ 6000 }');
+    return { role: x.role as 'user' | 'assistant', content: x.content };
+  });
+  const path = typeof o.path === 'string' && /^\/[\w\-/%.]{0,190}$/.test(o.path) ? o.path : '/';
+  return { message, turns, path };
+}
+
+export async function handle(req: Request, env: Env): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  const sbUrl = env.SUPABASE_URL!, apikey = env.SUPABASE_ANON_KEY!;
+
+  // 1. Авторизация: только вошедшие пользователи regime
+  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!jwt) return json(401, { error: 'not_authenticated' });
+  const who = await fetch(`${sbUrl}/auth/v1/user`, { headers: { apikey, Authorization: `Bearer ${jwt}` } });
+  if (!who.ok) return json(401, { error: 'not_authenticated' });
+  const user = await who.json();
+
+  let body;
+  try { body = readBody(await req.json()); } catch (e) { return json(400, { error: 'bad_request', detail: e instanceof Error ? e.message : '' }); }
+  if (!env.XAI_API_KEY) return json(503, { error: 'not_configured' });
+
+  // 2. Лимит: 20 вопросов в час, 100 в сутки (функция ai_take_slot в базе) + запись в журнал
+  const rpc = (fn: string, args: unknown) => fetch(`${sbUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  const slot = await rpc('ai_take_slot', { p_question: body.message, p_path: body.path });
+  if (!slot.ok) {
+    const t = await slot.text();
+    return /rate_limited/.test(t) ? json(429, { error: 'rate_limited' }) : json(500, { error: 'log_failed' });
+  }
+  const logId = await slot.json();
+
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' }); // YYYY-MM-DD по Казахстану
+  const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today };
+  const client = new OpenAI({ apiKey: env.XAI_API_KEY, baseURL: env.XAI_BASE_URL || 'https://api.x.ai/v1' });
+  const model = env.XAI_MODEL || 'grok-4.7';
+  const started = Date.now(), toolLog: unknown[] = [];
+
+  // 3. Поток ответа: event: delta | tool | tool_result | done | error
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(ctrl) {
+      const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
+      // deno-lint-ignore no-explicit-any
+      const input: any[] = [
+        { role: 'system', content: `${SYSTEM_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}` },
+        ...body.turns,
+        { role: 'user', content: body.message },
+      ];
+      let status = 'ok', error: string | null = null;
+      try {
+        for (let round = 0; ; round++) {
+          const last = round >= MAX_ROUNDS;
+          const res = await client.responses.create(
+            { model, input, tools: TOOLS, tool_choice: last ? 'none' : 'auto', stream: true, store: false },
+            { signal: req.signal },
+          );
+          // deno-lint-ignore no-explicit-any
+          const calls: any[] = [];
+          for await (const ev of res) {
+            if (ev.type === 'response.output_text.delta') send('delta', { text: ev.delta });
+            else if (ev.type === 'response.output_item.done' && ev.item.type === 'function_call') calls.push(ev.item);
+            else if (ev.type === 'response.failed' || ev.type === 'error') throw new Error(('response' in ev && ev.response?.error?.message) || ('message' in ev && ev.message) || 'grok_failed');
+          }
+          if (!calls.length || last) break;
+          // 4. Цикл инструментов: выполняем все вызовы раунда и возвращаем результаты модели
+          for (const call of calls) {
+            send('tool', { name: call.name, args: call.arguments });
+            const t0 = Date.now(), r = await runTool(call.name, call.arguments, ctx);
+            const entry = { name: call.name, args: call.arguments, ok: r.ok, ms: Date.now() - t0, ...(r.ok ? {} : { error: (r.output as { error: string }).error }) };
+            toolLog.push(entry); console.log(JSON.stringify({ ask: logId, user: user.id, tool: entry }));
+            send('tool_result', { name: call.name, ok: r.ok });
+            input.push({ type: 'function_call', call_id: call.call_id, name: call.name, arguments: call.arguments });
+            input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(r.output).slice(0, 60_000) });
+          }
+        }
+        send('done', { tools: toolLog.length });
+      } catch (e) {
+        status = 'error'; error = e instanceof Error ? e.message : String(e);
+        console.error(JSON.stringify({ ask: logId, user: user.id, error }));
+        send('error', { error: req.signal.aborted ? 'aborted' : 'grok_failed' });
+      } finally {
+        await rpc('ai_finish', { p_id: logId, p_tools: toolLog, p_status: status, p_error: error, p_ms: Date.now() - started }).catch(() => {});
+        try { ctrl.close(); } catch { /* уже закрыт */ }
+      }
+    },
+  });
+  return new Response(stream, { headers: { ...CORS, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' } });
+}
