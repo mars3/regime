@@ -42,7 +42,9 @@
   --shadow-sm:0 8px 18px -10px rgba(4,5,18,.7);
   --blur:blur(28px) saturate(170%);
   --r-xl:34px; --r-lg:28px; --r-md:20px; --r-sm:14px;
-  --ease:cubic-bezier(.2,.8,.2,1);
+  --ease:cubic-bezier(.23,1,.32,1);
+  /* кривые по Эмилю Ковальски: вход и отклик — ease-out, движение по экрану — ease-in-out, шторки — как в iOS */
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-in-out:cubic-bezier(.77,0,.175,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
   /* Regime — встроенный шрифт (см. src/fonts): аналог Eurostile; системные — только запасные */
   --font:"Regime",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
   --font-display:var(--font);
@@ -85,7 +87,10 @@ svg{flex:none}
   filter:saturate(115%);
   animation:drift 40s var(--ease) infinite alternate}
 @keyframes drift{to{transform:translate3d(3vmax,-2vmax,0) rotate(4deg) scale(1.06)}}
-@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-name:calm-fade!important;animation-delay:0s!important;transition-property:opacity,background-color,color,border-color,box-shadow!important}
+  .ambient{animation:none!important}.spin{animation-name:spin!important}}
+@keyframes calm-fade{from{opacity:0}}
 
 /* ───────────── Glass primitives ───────────── */
 .glass{position:relative;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
@@ -118,9 +123,9 @@ svg{flex:none}
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;
   background:var(--glass-lite);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),var(--shadow-sm);
-  font-weight:560;font-size:14px;white-space:nowrap;transition:transform .18s var(--ease),background .18s,box-shadow .18s;text-decoration:none}
-.btn:hover{background:var(--glass-strong)}
-.btn:active{transform:scale(.96)}
+  font-weight:560;font-size:14px;white-space:nowrap;transition:transform .16s var(--ease-out),background .2s,box-shadow .2s;text-decoration:none}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:var(--glass-strong)}}
+.btn:active{transform:scale(.97)}
 .btn.primary{color:#fff;border-color:rgba(255,255,255,.35);
   background:linear-gradient(180deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -8px var(--tint)}
 
@@ -160,7 +165,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .menu-scrim{position:fixed;inset:0;z-index:1}
 body:has(.menu) .fab{display:none}
 .menu{position:absolute;z-index:2;left:12px;top:calc(100% + 8px);width:min(290px,calc(100vw - 24px));max-height:calc(100dvh - 110px);overflow:auto;
-  padding:8px;display:grid;gap:2px;border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(74,62,110,.94),rgba(38,44,84,.95));box-shadow:0 24px 60px rgba(4,6,20,.55),inset 0 1px 0 rgba(255,255,255,.14);transform-origin:top left;animation:drop .22s var(--ease)}
+  padding:8px;display:grid;gap:2px;border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(74,62,110,.94),rgba(38,44,84,.95));box-shadow:0 24px 60px rgba(4,6,20,.55),inset 0 1px 0 rgba(255,255,255,.14);transform-origin:top left;animation:pop-in .2s var(--ease-out)}
 .mi{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border-radius:15px;font-size:15px;text-align:left;transition:background .15s}
 .mi:hover,.mi:focus-visible{background:var(--glass-lite)}
 .mi svg{color:var(--muted)}
@@ -168,7 +173,6 @@ body:has(.menu) .fab{display:none}
 .mi[aria-current="true"] svg{color:var(--tint)}
 .mh{padding:12px 12px 4px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu hr{border:0;border-top:1px solid var(--hair);margin:6px 6px}
-@keyframes drop{from{opacity:0;transform:scale(.96) translateY(-6px)}}
 .view-now{display:none;gap:6px}
 .brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:-.02em}
 .brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;
@@ -196,7 +200,7 @@ body:has(.menu) .fab{display:none}
 .row:hover{background:var(--glass-lite)}
 .boards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
 .tile{display:flex;flex-direction:column;padding:14px;text-decoration:none;border-radius:var(--r-lg);transition:transform .25s var(--ease),box-shadow .25s}
-.tile:hover{transform:translateY(-3px)}
+@media (hover:hover) and (pointer:fine){.tile:hover{transform:translateY(-3px)}}
 .tile:active{transform:scale(.985)}
 .art{height:96px;border-radius:var(--r-md);color:var(--data);display:grid;place-items:center;overflow:hidden;
   background:linear-gradient(140deg,var(--tint-soft),transparent 70%),var(--glass-lite);border:1px solid var(--glass-border)}
@@ -254,7 +258,7 @@ details[open] summary::before{transform:rotate(90deg)}
 @media (max-width:980px){
   .layout{grid-template-columns:minmax(0,1fr)}
   .side{position:fixed;z-index:45;left:10px;right:10px;bottom:calc(10px + var(--safe-b));top:auto;max-height:78dvh;display:none;border-radius:var(--r-xl);background:var(--glass-strong)}
-  .side.open{display:flex;animation:rise .35s var(--ease)}
+  .side.open{display:flex;animation:sheet-up .45s var(--ease-drawer)}
   .side-close{display:inline-flex;margin-left:auto}
 }
 @media (max-width:720px){
@@ -278,8 +282,9 @@ details[open] summary::before{transform:rotate(90deg)}
 .col-mini{width:52px;flex:none;align-self:stretch;max-height:280px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 0;border-radius:999px}
 .col-mini span.v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:180px}
 .card{position:relative;padding:12px 12px 10px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
-  transition:transform .18s var(--ease),box-shadow .18s,opacity .18s}
-.card:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--edge),0 10px 24px -12px rgba(0,0,0,.3)}
+  transition:transform .2s var(--ease-out),scale .16s var(--ease-out),box-shadow .2s,opacity .2s}
+@media (hover:hover) and (pointer:fine){.card:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--edge),0 10px 24px -12px rgba(0,0,0,.3)}}
+.card:active{scale:.98}
 .card h4{margin:0;font-size:14px;font-weight:600;line-height:1.35}
 .card.done h4{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
 .card .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
@@ -396,7 +401,7 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
 @keyframes slide{from{transform:translateX(28px);opacity:0}}
 .sheet{position:fixed;z-index:51;top:10px;right:10px;bottom:10px;width:min(460px,calc(100vw - 20px));display:flex;flex-direction:column;
-  border-radius:var(--r-xl);background:var(--glass-strong);animation:slide .35s var(--ease);overflow:hidden}
+  border-radius:var(--r-xl);background:var(--glass-strong);animation:sheet-in .45s var(--ease-drawer);overflow:hidden}
 .sheet-top{display:flex;align-items:center;gap:8px;padding:12px 12px 4px 18px}
 .sheet-body{overflow-y:auto;padding:6px 18px 24px;display:grid;gap:16px;overscroll-behavior:contain}
 .sheet .title{font-size:22px;font-weight:700;font-family:var(--font-display);letter-spacing:-.02em;border-color:transparent;background:transparent;box-shadow:none;padding-left:0}
@@ -423,7 +428,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 .labels button[aria-pressed="true"]{border-color:hsl(var(--h) 55% 45%);background:hsla(var(--h),60%,55%,.26)}
 .labels button{color:hsl(var(--h) 70% 78%)}
 @media (max-width:640px){
-  .sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-height:92dvh;border-radius:var(--r-xl) var(--r-xl) 0 0;animation:rise .35s var(--ease)}
+  .sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-height:92dvh;border-radius:var(--r-xl) var(--r-xl) 0 0;animation-name:sheet-up}
   .sheet-top::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;border-radius:5px;background:var(--hair);transform:translateX(-50%)}
   .sheet-body{padding-bottom:calc(28px + var(--safe-b))}
 }
@@ -438,7 +443,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 .map-tile{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none;-webkit-user-drag:none}
 .mk{position:absolute;transform:translate(-14px,-50%);display:flex;align-items:center;gap:6px;max-width:180px;padding:5px 11px 5px 7px;border-radius:999px;font-size:12px;font-weight:650;
   background:var(--glass-strong);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),var(--shadow-sm);white-space:nowrap;transition:transform .15s var(--ease)}
-.mk:hover{transform:translate(-14px,-50%) scale(1.05);z-index:3}
+@media (hover:hover) and (pointer:fine){.mk:hover{transform:translate(-14px,-50%) scale(1.05);z-index:3}}
 .mk::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 3px var(--tint-soft);flex:none}
 .mk span{overflow:hidden;text-overflow:ellipsis}
 .mk.late::before{background:var(--danger)}
@@ -452,10 +457,60 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 .map-bases{margin-bottom:12px}
 .geo-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:var(--r-md)}
 .geo-row .small{display:flex;align-items:center;gap:6px}
-.confirm{position:fixed;z-index:111;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:22px;border-radius:var(--r-xl);background:var(--glass-strong);animation:fade .2s}
+.confirm{position:fixed;z-index:111;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:22px;border-radius:var(--r-xl);background:var(--glass-strong);animation:pop-in .2s var(--ease-out)}
 .confirm p{font-size:15.5px;font-weight:560;line-height:1.45}
 .confirm-act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
-.toast{position:fixed;z-index:120;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:560;animation:rise .3s var(--ease)}
+.toast{position:fixed;z-index:120;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:560;animation:toast-in .45s var(--ease-drawer)}
+
+/* ───────────── Motion ─────────────
+   Правила Эмиля Ковальски: вход — ease-out и не дольше ~300 мс; выход быстрее входа; никогда не из scale(0);
+   всплывающее растёт из своей кнопки; анимируем только transform и opacity; частое — почти без движения.
+   Вход играет один раз: data-enter="ключ" анимируется, только если этого ключа не было в прошлой отрисовке (см. motion()). */
+[data-enter].seen:not(.out){animation:none!important}
+.out{pointer-events:none}
+@keyframes pop-in{from{opacity:0;scale:.96}}
+@keyframes page-in{from{opacity:0;translate:0 10px}}
+@keyframes view-in{from{opacity:0;translate:0 4px}}
+@keyframes rise-in{from{opacity:0;translate:0 12px}}
+@keyframes blur-in{from{opacity:0;filter:blur(6px);translate:0 4px}}
+@keyframes grow-x{from{scale:0 1}}
+@keyframes cal-in{from{opacity:0;translate:calc(var(--dir,1) * 16px) 0}}
+@keyframes sheet-in{from{translate:calc(100% + 16px) 0}}
+@keyframes sheet-out{to{translate:calc(100% + 16px) 0}}
+@keyframes sheet-up{from{translate:0 100%}}
+@keyframes sheet-down{to{translate:0 100%}}
+@keyframes toast-in{from{opacity:0;translate:0 -16px;scale:.96}}
+@keyframes out-up{to{opacity:0;translate:0 -8px;scale:.98}}
+@keyframes out-fade{to{opacity:0}}
+@keyframes menu-out{to{opacity:0;scale:.97}}
+@keyframes lift{from{rotate:0deg;scale:1}}
+main[data-enter]{animation:page-in .34s var(--ease-out)}
+#view[data-enter]{animation:view-in .22s var(--ease-out)}
+.tile[data-enter]{animation:rise-in .4s var(--ease-out) both;animation-delay:calc(min(var(--i,0),8) * 35ms)}
+.card[data-enter],.col[data-enter],.col-mini[data-enter],.checks li[data-enter],.notes li[data-enter],.links li[data-enter]{animation:pop-in .22s var(--ease-out)}
+.g-bar[data-enter]{transform-origin:left center;animation:grow-x .5s var(--ease-out) both;animation-delay:calc(min(var(--i,0),12) * 25ms)}
+.cal[data-enter]{animation:cal-in .26s var(--ease-out)}
+.answer[data-enter]{animation:blur-in .45s var(--ease-out)}
+.scrim{animation:fade .3s var(--ease-out)}
+.scrim.out{animation:out-fade .2s var(--ease-out) forwards}
+.sheet.out{animation:sheet-out .26s var(--ease-out) forwards}
+@media (max-width:640px){.sheet.out{animation-name:sheet-down}}
+.menu.out{animation:menu-out .13s var(--ease-out) forwards}
+.toast.out{animation:out-up .2s var(--ease-out) forwards}
+.confirm.out{animation:menu-out .14s var(--ease-out) forwards}
+.drag-ghost{animation:lift .18s var(--ease-out)}
+.meter .num{transform-origin:right center}
+.map-tile{opacity:0;transition:opacity .3s var(--ease-out)}
+.map-tile.ok{opacity:1}
+/* Ползунок переключателей: одна «таблетка», которая едет к выбранному пункту */
+.seg{position:relative}
+.seg-pill{position:absolute;z-index:0;border-radius:999px;background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--edge),0 3px 10px -3px rgba(0,0,0,.22);pointer-events:none}
+.seg.pilled>button{position:relative;z-index:1}
+.seg.pilled>button[aria-pressed="true"],.seg.pilled>button[aria-selected="true"]{background:transparent;box-shadow:none}
+/* Отклик нажатия на всё, что нажимается */
+:is(.chip,.day,.col-add,.mi,.seg>button,.g-name,.row,.col-mini){transition:scale .16s var(--ease-out),background-color .2s,color .2s,box-shadow .2s,border-color .2s}
+:is(.chip,.day,.col-add,.mi,.seg>button,.g-name,.col-mini):active{scale:.96}
+.row:active{scale:.99}
 </style>
 </head>
 <body>
@@ -850,7 +905,7 @@ function renderUnsafe() {
       document.title = `${b.title} · regime`;
     }
   }
-  putScroll($app, scroll); putFocus(focus); drawMap();
+  putScroll($app, scroll); putFocus(focus); drawMap(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
 }
 const REGIONS = { view: () => viewHTML(), side: () => sideHTML(), 'home-body': () => homeBody(), meter: () => meterHTML() };
@@ -860,6 +915,73 @@ function refresh(id) {
   el.innerHTML = REGIONS[id]();
   putScroll(el, scroll); putFocus(focus);
   if (id === 'view') drawMap();
+  motion();
+}
+
+/* ═════════════ Motion ═════════════ */
+// Вход играет один раз: элемент с data-enter="ключ" анимируется, только если в прошлой отрисовке такого ключа не было,
+// и не внутри предка, который сам сейчас входит (кроме data-stagger — эти идут волной вместе с предком).
+// Перерисовка всего innerHTML иначе заново проигрывала бы анимации на каждый клик.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE_OUT = 'cubic-bezier(.23,1,.32,1)';
+let seenEnter = new Set();
+const segPos = new Map(), barVal = new Map(), ptsWas = new Map();
+function motion() {
+  const now = new Set(), fresh = [];
+  document.querySelectorAll('[data-enter]').forEach((el) => {
+    const k = el.dataset.enter; now.add(k);
+    if (seenEnter.has(k)) el.classList.add('seen'); else fresh.push(el);
+  });
+  fresh.forEach((el) => { if (!el.hasAttribute('data-stagger') && el.parentElement?.closest('[data-enter]:not(.seen)')) el.classList.add('seen'); });
+  seenEnter = now;
+  // Переключатели: таблетка едет от прошлого пункта к новому
+  document.querySelectorAll('.seg').forEach((sg) => {
+    const on = sg.querySelector(':scope>[aria-pressed="true"],:scope>[aria-selected="true"]');
+    let pill = sg.querySelector(':scope>.seg-pill');
+    if (!on || !on.offsetWidth) { pill?.remove(); sg.classList.remove('pilled'); return; }
+    if (!pill) { pill = document.createElement('span'); pill.className = 'seg-pill'; pill.setAttribute('aria-hidden', 'true'); sg.prepend(pill); }
+    sg.classList.add('pilled');
+    const key = sg.getAttribute('aria-label') || sg.className.replace(/\s*pilled\b/, '');
+    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    Object.assign(pill.style, { left: `${to.x}px`, top: `${on.offsetTop}px`, width: `${to.w}px`, height: `${on.offsetHeight}px` });
+    const from = segPos.get(key); segPos.set(key, to);
+    if (from && !calm.matches && (from.x !== to.x || from.w !== to.w)) {
+      pill.animate([{ left: `${from.x}px`, width: `${from.w}px` }, { left: `${to.x}px`, width: `${to.w}px` }], { duration: 320, easing: EASE_OUT });
+    }
+  });
+  // Полоски прогресса растут от прошлого значения — в том числе когда возвращаешься на главную
+  document.querySelectorAll('[data-bar]').forEach((el) => {
+    const k = el.dataset.bar, v = parseFloat(el.style.width) || 0, was = barVal.get(k);
+    barVal.set(k, v);
+    if (was != null && Math.abs(was - v) > 0.1 && !calm.matches) el.animate([{ width: `${was}%` }, { width: `${v}%` }], { duration: 600, easing: EASE_OUT });
+  });
+  // Баллы: счётчик докручивается, при росте — короткий «пульс»
+  const num = document.querySelector('#meter .num');
+  if (num) {
+    const sp = num.dataset.sp, v = Number(num.dataset.v), was = ptsWas.get(sp);
+    ptsWas.set(sp, v);
+    if (was != null && was !== v && !calm.matches) {
+      const t0 = performance.now(), d = 650;
+      const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - (1 - k) ** 3; num.textContent = fmtNum(Math.round(was + (v - was) * e)); if (k < 1) requestAnimationFrame(step); };
+      num.textContent = fmtNum(was); requestAnimationFrame(step);
+      if (v > was) num.animate([{ scale: 1 }, { scale: 1.16, color: 'var(--data-hi)' }, { scale: 1 }], { duration: 480, easing: EASE_OUT });
+    }
+  }
+}
+/** Уход: состояние меняется сразу, а анимацию выхода (она короче входа) доигрывает отцепленная копия —
+ *  её не тронет никакая перерисовка, и интерфейс не ждёт конца анимации. */
+function leave(sel, ms) {
+  if (calm.matches) return;
+  document.querySelectorAll(sel).forEach((el) => {
+    const r = el.getBoundingClientRect(), fixed = getComputedStyle(el).position === 'fixed';
+    const g = el.cloneNode(true);
+    [g, ...g.querySelectorAll('[id],[data-enter],[data-act]')].forEach((x) => { x.removeAttribute('id'); x.removeAttribute('data-enter'); x.removeAttribute('data-act'); });
+    g.classList.remove('seen'); g.classList.add('out'); g.inert = true; g.setAttribute('aria-hidden', 'true');
+    if (!fixed) Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '60' });
+    const sc = el.querySelector('[data-scroll]'); document.body.append(g);
+    if (sc) { const gs = g.querySelector('[data-scroll]'); if (gs) gs.scrollTop = sc.scrollTop; }
+    setTimeout(() => g.remove(), ms);
+  });
 }
 function grabFocus() {
   const a = document.activeElement;
@@ -886,7 +1008,7 @@ function confirmBox(msg, ok = 'Да') {
     const box = document.createElement('div');
     box.innerHTML = `<div class="scrim" style="z-index:110"></div><div class="confirm glass" role="alertdialog" aria-modal="true" aria-label="Подтверждение">
       <p>${esc(msg)}</p><div class="confirm-act"><button class="btn" type="button" data-c="0">Отмена</button><button class="btn primary" type="button" data-c="1">${esc(ok)}</button></div></div>`;
-    confirmDone = (v) => { confirmDone = null; box.remove(); resolve(v); };
+    confirmDone = (v) => { confirmDone = null; resolve(v); if (calm.matches) return box.remove(); box.querySelectorAll('.scrim, .confirm').forEach((x) => x.classList.add('out')); setTimeout(() => box.remove(), 150); };
     box.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-c]'); if (b) confirmDone(b.dataset.c === '1'); else if (e.target.classList.contains('scrim')) confirmDone(false); });
     document.body.append(box);
     box.querySelector('[data-c="1"]').focus();
@@ -895,7 +1017,7 @@ function confirmBox(msg, ok = 'Да') {
 function toast(msg, ms = /^Ошибка/.test(msg) ? 8000 : 2600) {
   const el = document.getElementById('toast');
   el.innerHTML = `<div class="toast glass">${esc(msg)}</div>`;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.innerHTML = ''; }, ms);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { const t = el.firstElementChild; if (!t || calm.matches) { el.innerHTML = ''; return; } t.classList.add('out'); toastTimer = setTimeout(() => { el.innerHTML = ''; }, 200); }, ms);
 }
 
 /* ═════════════ Shell ═════════════ */
@@ -911,7 +1033,7 @@ function topBar() {
 /** Вертикальное меню по нажатию на иконку приложения: доски, виды текущей доски, аккаунт. */
 function menuHTML() {
   const item = (act, ic, label, extra = '') => `<button class="mi" type="button" role="menuitem" data-act="${act}" ${extra}>${icon(ic, 19)}<span>${label}</span></button>`;
-  return `<div class="menu-scrim" data-act="menu-close"></div><nav class="menu glass" role="menu" aria-label="Меню">
+  return `<div class="menu-scrim" data-act="menu-close"></div><nav class="menu glass" role="menu" aria-label="Меню" data-enter="menu">
     ${item('menu-home', 'grid', 'Все доски', `aria-current="${!ctx}"`)}
     ${ctx ? `<p class="mh">${esc(ctx.b.title)}</p>${VIEWS.map(([k, n]) => item('view', k, n, `data-id="${k}" aria-current="${ctx.view === k}"`)).join('')}` : ''}
     <hr>
@@ -927,7 +1049,7 @@ function acctHTML() {
 }
 function authPage() {
   const up = ui.auth === 'signup', a = ui.authForm;
-  return `<main class="auth"><form class="auth-card glass" data-form="auth" novalidate>
+  return `<main class="auth" data-enter="p:auth"><form class="auth-card glass" data-form="auth" novalidate>
     <div class="auth-brand"><span class="brand-mark">${icon('kanban', 20)}</span><b>regime</b></div>
     <p class="muted small" style="text-align:center;margin-top:-6px">Доски, решения и файлы бюро</p>
     <div class="seg auth-seg" role="tablist">${[['login', 'Вход'], ['signup', 'Регистрация']].map(([id, n]) =>
@@ -944,10 +1066,10 @@ function authPage() {
 function meterHTML() {
   const sp = ctx ? ctx.b.space : S.space;
   const n = myPts(sp);
-  return `<div><b class="num">${fmtNum(n)}</b><span>${ballov(n)}<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
+  return `<div><b class="num" data-v="${n}" data-sp="${sp}">${fmtNum(n)}</b><span>${ballov(n)}<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
 }
 function missingPage() {
-  return `<main class="page" style="max-width:560px;padding-top:80px">
+  return `<main class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
     <div class="glass" style="padding:28px"><h1 class="h1">Этой доски нет</h1>
     <p class="muted" style="margin-top:8px">Она в архиве или ссылка не та.</p>
     <a class="btn primary" style="margin-top:20px" href="#/">${icon('back')} К доскам</a></div></main>`;
@@ -962,13 +1084,13 @@ function rankHTML(people) {
       <span class="place num">${i + 1}</span>${avatar(p)}
       <span class="who-k"><b>${esc(p.name)}${p.id === S.meId ? ' <span class="xs muted">· вы</span>' : ''}</b>
         <span class="xs muted">${r.cards ? `закрыто ${r.cards} · ${r.late ? `опозданий ${r.late}` : 'в срок'}` : esc(p.title)}</span>
-        <span class="kbar"><i style="width:${Math.round(r.pts / top * 100)}%"></i></span></span>
+        <span class="kbar"><i data-bar="r:${esc(p.id)}" style="width:${Math.round(r.pts / top * 100)}%"></i></span></span>
       <b class="pts num">${fmtNum(r.pts)}<span class="xs muted"> ${ballov(r.pts)}</span></b></li>`).join('')}</ol>
     <p class="xs muted rank-note">Карточка закрыта в срок — ${PTS.low}/${PTS.normal}/${PTS.high}/${PTS.critical} баллов по приоритету (низкий → критический), с опозданием — вдвое меньше; пункт чек-листа — ${PTS_CHECK}. Баллы получает ответственный, а если его нет — тот, кто закрыл. Снял отметку — баллы ушли.</p>`;
 }
 function homePage() {
   const team = S.space === 'team';
-  return `<main class="page">
+  return `<main class="page" data-enter="p:home:${S.space}">
     <section class="hero">
       <p class="eyebrow">${team ? 'Бюро. Доски, решения и файлы.' : 'Личные заметки. Не смешиваются с бюро.'}</p>
       <h1 class="h1">${team ? 'Доски бюро' : 'Второй слой'}</h1>
@@ -994,7 +1116,7 @@ function homeBody() {
     : q.length >= 2 && !shown.length ? `<p class="note">Ничего не нашлось.</p>` : ''}
 
   <section class="sec"><div class="sec-head"><h2 class="h2">Открытые</h2><span class="muted num">${shown.length}</span></div>
-    <ul class="boards">${shown.map((b) => boardTile(b, today)).join('')}
+    <ul class="boards">${shown.map((b, i) => boardTile(b, today, i)).join('')}
       <li><form class="newboard glass" data-form="new-board">
         <h3 style="font-size:17px">Новая доска</h3>
         <input class="field" id="nb-title" name="title" placeholder="Название" aria-label="Название доски" required maxlength="120">
@@ -1017,15 +1139,15 @@ function homeBody() {
 
   <p class="sec"><button class="linkbtn" type="button" data-act="reset-demo">Вернуть пример бюро</button></p>`;
 }
-function boardTile(b, today) {
+function boardTile(b, today, i = 0) {
   const vis = b.cards.filter((c) => !c.hidden);
   const late = vis.filter((c) => isLate(c, today)).length;
   const done = vis.filter((c) => c.done).length;
   const pct = vis.length ? Math.round((done / vis.length) * 100) : 0;
-  return `<li><a class="tile glass" href="${href(b.id)}">
+  return `<li><a class="tile glass" href="${href(b.id)}" data-enter="t:${esc(b.id)}" data-stagger style="--i:${i}">
     <div class="art">${kindArt(b.kind)}</div>
     <h3>${esc(b.title)}</h3><p>${esc(b.blurb || 'Без описания')}</p>
-    <div class="bar" title="Выполнено ${pct}%"><i style="width:${pct}%"></i></div>
+    <div class="bar" title="Выполнено ${pct}%"><i data-bar="t:${esc(b.id)}" style="width:${pct}%"></i></div>
     <div class="meta"><span>${vis.length} ${plural(vis.length, 'карточка', 'карточки', 'карточек')}</span>
       ${late ? `<span class="badge late">просрочено ${late}</span>` : ''}<span style="margin-left:auto">${fmtDate(b.updated)}</span></div>
   </a></li>`;
@@ -1049,7 +1171,7 @@ function visibleCards(b, f, today) {
 }
 function boardPage() {
   const { b, view } = ctx, g = ui.f.guest;
-  return `<main class="page">
+  return `<main class="page" data-enter="p:b:${esc(b.id)}">
     <div class="bhead">
       <div class="titles">
         <a class="crumb" href="#/">${icon('back', 16)} Все доски</a>
@@ -1077,8 +1199,8 @@ function boardPage() {
       <button class="chip" type="button" data-act="f-guest" aria-pressed="${g}">${icon(g ? 'eyeoff' : 'eye', 15)} Как гость</button>
     </div>
     <div class="layout">
-      <section id="view" aria-live="polite">${viewHTML()}</section>
-      <aside id="side" class="side glass${ui.sideOpen ? ' open' : ''}" aria-label="ИИ и файлы">${sideHTML()}</aside>
+      <section id="view" data-enter="v:${esc(b.id)}:${view}" aria-live="polite">${viewHTML()}</section>
+      <aside id="side" class="side glass${ui.sideOpen ? ' open' : ''}"${ui.sideOpen ? ' data-enter="side"' : ''} aria-label="ИИ и файлы">${sideHTML()}</aside>
     </div>
     ${g ? '' : `<button class="btn primary fab" type="button" data-act="new-card" aria-label="Новая карточка">${icon('plus', 24)}</button>`}
   </main>${sheetHTML()}`;
@@ -1105,12 +1227,12 @@ function cardHTML(c, b, today, extra = '') {
   const who = person(c.assigneeId), late = isLate(c, today), ok = c.checks.filter((k) => k.done).length;
   const tags = c.labelIds.map((id) => b.labels.find((l) => l.id === id)).filter(Boolean)
     .map((l) => `<span class="tag" style="--h:${hue(l.id)}">${esc(l.name)}</span>`).join('');
-  return `<article class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" ${extra}
+  return `<article class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" data-enter="c:${esc(c.id)}" ${extra}
       tabindex="0" role="button" aria-label="${esc(c.title)}">
     <h4>${c.priority !== 'normal' ? `<span class="dot p-${c.priority}" title="Приоритет: ${PRIO[c.priority]}"></span> ` : ''}${esc(c.title)}</h4>
     ${c.hidden ? `<span class="hidden-note">${icon('eyeoff', 13)} скрыта от гостя и от ИИ</span>` : ''}
     ${tags ? `<div class="tags">${tags}</div>` : ''}
-    ${c.checks.length ? `<div class="prog" title="Чек-лист ${ok}/${c.checks.length}"><i style="width:${(ok / c.checks.length) * 100}%"></i></div>` : ''}
+    ${c.checks.length ? `<div class="prog" title="Чек-лист ${ok}/${c.checks.length}"><i data-bar="p:${esc(c.id)}" style="width:${(ok / c.checks.length) * 100}%"></i></div>` : ''}
     <div class="foot"><span class="who">${who ? `${avatar(who, 1)}<span>${esc(who.name)}</span>` : 'не назначен'}</span>
       <span class="due num${late ? ' late' : ''}">${c.done ? `${icon('check', 14)} ` : ''}${late ? 'срок прошёл · ' : ''}${fmtDate(c.due)}</span></div>
   </article>`;
@@ -1119,13 +1241,13 @@ function kanbanView({ b, cards, today, locked }) {
   const cols = sortedCols(b).map((col) => {
     const list = colCards(cards, col.id);
     if (col.collapsed) {
-      return `<button class="col-mini glass" type="button" data-act="col-toggle" data-id="${col.id}" data-col="${col.id}" title="Развернуть «${esc(col.title)}»">
+      return `<button class="col-mini glass" type="button" data-enter="cm:${esc(col.id)}" data-act="col-toggle" data-id="${col.id}" data-col="${col.id}" title="Развернуть «${esc(col.title)}»">
         ${icon('plus', 16)}<span class="count">${list.length}</span><span class="v">${esc(col.title)}</span></button>`;
     }
     const head = ui.renaming === col.id
       ? `<input class="field" id="col-rename" data-col-rename="${col.id}" value="${esc(col.title)}" aria-label="Название колонки" data-autofocus style="min-height:36px">`
       : `<button class="col-title" type="button" ${locked ? 'disabled' : `data-act="col-rename" data-id="${col.id}" title="Переименовать"`}>${esc(col.title)}</button>`;
-    return `<section class="col glass" data-col="${col.id}" aria-label="${esc(col.title)}">
+    return `<section class="col glass" data-col="${col.id}" data-enter="col:${esc(col.id)}" aria-label="${esc(col.title)}">
       <header class="col-head">${head}<span class="count">${list.length}</span>
         ${locked ? '' : `<button class="btn ghost icon sm" type="button" data-act="col-toggle" data-id="${col.id}" aria-label="Свернуть ${esc(col.title)}">${icon('minus', 16)}</button>
         <button class="btn ghost icon sm" type="button" data-act="col-remove" data-id="${col.id}" aria-label="Убрать ${esc(col.title)}">${icon('close', 16)}</button>`}
@@ -1167,7 +1289,7 @@ function calendarView({ cards, today }) {
   const picked = byDay[sel] || [];
   return `<div class="cal-head"><button class="btn icon" type="button" data-act="cal" data-id="-1" aria-label="Предыдущий месяц">${icon('left')}</button>
       <h2 class="h2">${MONTHS[m]} ${y}</h2><button class="btn icon" type="button" data-act="cal" data-id="1" aria-label="Следующий месяц">${icon('right')}</button></div>
-    <div class="cal glass">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((d) => `<div class="wd">${d}</div>`).join('')}
+    <div class="cal glass" data-enter="cal:${y}-${m}" style="--dir:${ui.calDir || 1}">${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((d) => `<div class="wd">${d}</div>`).join('')}
       ${cells.map((d) => {
         if (!d) return '<div class="day blank"></div>';
         const k = `${y}-${pad(m + 1)}-${pad(d)}`, n = byDay[k]?.length || 0;
@@ -1190,13 +1312,13 @@ function ganttView({ cards, today }) {
   const tPos = today >= lo && today <= hi ? pos(today) : null;
   return `<div class="gantt glass" data-scroll="gantt">
     <div class="g-scale num"><span>${fmtDate(lo)}</span><span>сегодня · ${fmtDate(today)}</span><span>${fmtDate(hi)}</span></div>
-    ${rows.map((c) => {
+    ${rows.map((c, gi) => {
       const s = c.start ?? c.due, e = c.due ?? c.start;
       const w = Math.max(1.4, pos(e) - pos(s) + (864e5 / span) * 100);
       return `<div class="g-row"><button class="g-name" type="button" data-act="open-card" data-id="${c.id}">${esc(c.title)}</button>
         <div class="g-track">${tPos != null ? `<span class="g-today" style="left:${tPos}%"></span>` : ''}
           <button type="button" class="g-bar${c.done ? ' done' : isLate(c, today) ? ' late' : ''}" data-act="open-card" data-id="${c.id}"
-            style="left:${pos(s)}%;width:${w}%" title="${esc(c.title)}: ${fmtDate(s)} — ${fmtDate(e)}" aria-label="${esc(c.title)}: ${fmtDate(s)} — ${fmtDate(e)}"></button></div></div>`;
+            data-enter="g:${esc(c.id)}" data-stagger style="left:${pos(s)}%;width:${w}%;--i:${gi}" title="${esc(c.title)}: ${fmtDate(s)} — ${fmtDate(e)}" aria-label="${esc(c.title)}: ${fmtDate(s)} — ${fmtDate(e)}"></button></div></div>`;
     }).join('')}</div>`;
 }
 
@@ -1351,9 +1473,10 @@ function drawMap() {
   }
   const layer = el.querySelector('#map-layer');
   layer.style.transform = ''; layer.innerHTML = html;
+  layer.querySelectorAll('.map-tile').forEach((img) => { if (img.complete && img.naturalWidth) img.classList.add('ok'); });
   if (!el.dataset.bound) { // ошибки загрузки тайлов: показываем подсказку, если не пришло ничего
     el.dataset.bound = '1'; let ok = 0, bad = 0;
-    el.addEventListener('load', (e) => { if (e.target.classList?.contains('map-tile')) { ok++; el.querySelector('.map-fail').hidden = true; } }, true);
+    el.addEventListener('load', (e) => { if (e.target.classList?.contains('map-tile')) { e.target.classList.add('ok'); ok++; el.querySelector('.map-fail').hidden = true; } }, true);
     el.addEventListener('error', (e) => { if (e.target.classList?.contains('map-tile')) { bad++; if (!ok && bad >= Math.min(tiles, 4)) el.querySelector('.map-fail').hidden = false; } }, true);
   }
 }
@@ -1456,7 +1579,7 @@ function sideHTML() {
       <button class="btn primary icon" type="submit" ${a.busy ? 'disabled' : ''} aria-label="Спросить">${a.busy ? '<span class="spin"></span>' : icon('spark')}</button></form>
     ${a.busy ? '<p class="small muted">Смотрю карточки…</p>' : ''}
     ${a.error ? `<p class="err">${esc(a.error)}</p>` : ''}
-    ${a.answer ? `<div class="answer lite">${esc(a.answer)}</div>` : ''}
+    ${a.answer ? `<div class="answer lite" data-enter="a:${a.answer.length}:${esc(a.answer.slice(0, 16))}">${esc(a.answer)}</div>` : ''}
     ${a.found.length ? `<div><p class="small" style="font-weight:600;margin-bottom:4px">Нашёл в карточках сам:</p><ul class="src">${a.found.map((c) =>
       `<li><button type="button" data-act="open-card" data-id="${c.id}">${icon('link', 15)} ${esc(c.title)}</button></li>`).join('')}</ul></div>` : ''}
     ${a.sources.length ? `<details><summary class="xs">Что ушло в контекст · ${a.sources.length}</summary><ul class="src">${a.sources.map((s) =>
@@ -1504,8 +1627,8 @@ function sheetHTML() {
   const L = ui.f.guest, dis = L ? 'disabled' : '', pins = PINS[b.kind] || [];
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const col = b.columns.find((x) => x.id === c.columnId);
-  return `<div class="scrim" data-act="close-card"></div>
-  <aside class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  return `<div class="scrim" data-act="close-card" data-enter="sheet-scrim"></div>
+  <aside class="sheet glass" data-enter="sheet" role="dialog" aria-modal="true" aria-labelledby="cf-title">
     <div class="sheet-top"><span class="badge">${esc(col?.title)}</span>${c.hidden ? `<span class="badge">${icon('eyeoff', 12)} скрыта</span>` : ''}
       <button class="btn ghost icon" style="margin-left:auto" type="button" data-act="close-card" aria-label="Закрыть карточку">${icon('close')}</button></div>
     <div class="sheet-body" data-scroll="sheet">
@@ -1528,13 +1651,13 @@ function sheetHTML() {
       </div>
       <label class="lbl">Описание<textarea class="field" id="cf-body" data-field="body" ${dis} rows="5">${esc(c.body)}</textarea></label>
       <div><h3>${icon('check', 17)} Чек-лист ${c.checks.length ? `<span class="count">${c.checks.filter((k) => k.done).length}/${c.checks.length}</span>` : ''}</h3>
-        <ul class="checks" style="margin-top:4px">${c.checks.map((k) => `<li><label><input type="checkbox" data-check="${k.id}" ${k.done ? 'checked' : ''} ${dis}>
+        <ul class="checks" style="margin-top:4px">${c.checks.map((k) => `<li data-enter="k:${esc(k.id)}"><label><input type="checkbox" data-check="${k.id}" ${k.done ? 'checked' : ''} ${dis}>
           <span ${k.done ? 'class="muted" style="text-decoration:line-through"' : ''}>${esc(k.text)}</span>
           ${L ? '' : `<button class="btn ghost icon sm x" type="button" data-act="check-del" data-id="${k.id}" aria-label="Удалить пункт">${icon('close', 14)}</button>`}</label></li>`).join('')}</ul>
         ${L ? '' : `<form class="inline" style="margin-top:6px" data-form="add-check"><input class="field" id="cf-check" name="v" placeholder="Пункт" aria-label="Пункт чек-листа" maxlength="200"><button class="btn" type="submit">Добавить</button></form>`}
       </div>
       <div><h3>${icon('link', 17)} Связи</h3>
-        <ul class="links" style="margin-top:4px">${c.links.map((l) => { const t = b.cards.find((x) => x.id === l.to); return `<li>
+        <ul class="links" style="margin-top:4px">${c.links.map((l) => { const t = b.cards.find((x) => x.id === l.to); return `<li data-enter="l:${esc(l.to)}">
           <button class="go" type="button" ${t ? `data-act="open-card" data-id="${t.id}"` : 'disabled'}><span class="kind">${LINKS[l.type]}</span> ${esc(t?.title ?? 'карточка удалена')}</button>
           ${L ? '' : `<button class="btn ghost sm" type="button" data-act="unlink" data-id="${esc(l.to)}">снять</button>`}</li>`; }).join('') || '<li class="small muted">связей нет</li>'}</ul>
         ${L ? '' : `<form class="grid2" style="margin-top:6px" data-form="add-link">
@@ -1543,7 +1666,7 @@ function sheetHTML() {
           <button class="btn" type="submit" style="grid-column:1/-1">Связать</button></form>`}
       </div>
       <div><h3>${icon('chat', 17)} Обсуждение</h3>
-        <ul class="notes" style="margin-top:8px">${c.notes.map((n) => { const p = person(n.authorId); return `<li><p class="by">${avatar(p, 1)}${esc(p?.name ?? 'участник')} · ${fmtTime(n.at)}</p><p>${esc(n.text)}</p></li>`; }).join('') || '<li class="small muted" style="background:none;padding:0">сообщений нет</li>'}</ul>
+        <ul class="notes" style="margin-top:8px">${c.notes.map((n) => { const p = person(n.authorId); return `<li data-enter="n:${esc(n.id || n.at)}"><p class="by">${avatar(p, 1)}${esc(p?.name ?? 'участник')} · ${fmtTime(n.at)}</p><p>${esc(n.text)}</p></li>`; }).join('') || '<li class="small muted" style="background:none;padding:0">сообщений нет</li>'}</ul>
         ${L ? '' : `<form class="inline" style="margin-top:8px" data-form="add-note"><input class="field" id="cf-note" name="v" placeholder="Сообщение" aria-label="Сообщение" maxlength="2000"><button class="btn primary" type="submit">Отправить</button></form>`}
       </div>
       <div class="toggles">
@@ -1581,10 +1704,10 @@ const CLICK = {
   'reset-demo': async () => { if (await confirmBox('Вернуть пример бюро? Все изменения будут заменены демо-данными.')) { commit(() => { A.reset(); ensureMe(); }); toast('Пример бюро восстановлен'); } },
   view: (el) => { ui.menu = false; setView(el.dataset.id); },
   menu: () => { ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
-  'menu-close': () => { ui.menu = false; render(); },
+  'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },
   'menu-home': () => { ui.menu = false; go('#/'); },
   'open-card': (el) => openCard(el.dataset.id),
-  'close-card': () => setView(ctx.view, ''),
+  'close-card': () => { leave('.scrim[data-enter], .sheet', 280); setView(ctx.view, ''); },
   'new-card': (el) => newCard(el.dataset.c),
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
   'toggle-side': () => {
@@ -1600,7 +1723,7 @@ const CLICK = {
     if (ctx.b.columns.length < 2) return toast('Последнюю колонку убрать нельзя');
     if (await confirmBox(`Убрать колонку «${col.title}»? Карточки переедут в соседнюю.`)) commit(() => A.removeColumn(ctx.b, col.id), 'view');
   },
-  cal: (el) => { const d = new Date(ui.cal.y, ui.cal.m + Number(el.dataset.id), 1); ui.cal.y = d.getFullYear(); ui.cal.m = d.getMonth(); refresh('view'); },
+  cal: (el) => { ui.calDir = Number(el.dataset.id); const d = new Date(ui.cal.y, ui.cal.m + Number(el.dataset.id), 1); ui.cal.y = d.getFullYear(); ui.cal.m = d.getMonth(); refresh('view'); },
   'cal-day': (el) => { ui.cal.sel = el.dataset.id; refresh('view'); },
   star: (el) => { ui.star = ui.star === el.dataset.id ? null : el.dataset.id; refresh('view'); },
   pin: (el) => { const c = ctx.cards.find((x) => x.pin === el.dataset.id); c ? openCard(c.id) : toast('К этой точке карточек не привязано'); },
@@ -1700,7 +1823,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
     if (ui.menu) { CLICK['menu-close'](); return; }
-    if (ctx?.cardId) { setView(ctx.view, ''); return; }
+    if (ctx?.cardId) { CLICK['close-card'](); return; }
     if (ui.sideOpen) { CLICK['toggle-side'](); return; }
   }
   if ((e.key === 'Enter' || e.key === ' ') && !typing && t.matches('[role=button][data-act]')) { e.preventDefault(); t.click(); return; }

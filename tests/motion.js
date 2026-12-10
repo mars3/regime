@@ -1,0 +1,31 @@
+// Анимации: вход играет один раз (перерисовка не перезапускает шторку), выход доигрывает, таблетка переключателя едет.
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.join(__dirname, '..', 'index.html');
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const ok = (cond, msg) => console.log(cond ? 'ok  ' : 'FAIL', msg);
+  const c = await b.newContext({ viewport: { width: 1300, height: 900 } }); await c.addInitScript(() => localStorage.setItem('regime-guest', '1'));
+  const p = await c.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+  const running = (name) => p.evaluate((n) => document.getAnimations().filter((a) => a.animationName === n && a.playState === 'running').length, name);
+  await p.goto(URL); await p.waitForTimeout(60);
+  ok(await running('rise-in') > 0, 'home tiles rise in');
+  await p.waitForTimeout(900);
+  ok(await running('rise-in') === 0, 'tiles settle');
+  await p.goto(URL + '#/b/b-stage?v=kanban'); await p.waitForTimeout(800);
+  await p.click('[data-act=view][data-id=list]'); await p.waitForTimeout(40);
+  ok(await p.evaluate(() => document.querySelector('.views .seg-pill')?.getAnimations().length > 0), 'view pill slides');
+  ok(await running('view-in') === 1, 'view fades in');
+  await p.waitForTimeout(500); await p.click('[data-act=view][data-id=kanban]'); await p.waitForTimeout(500);
+  await p.click('.card >> nth=0'); await p.waitForTimeout(40);
+  ok(await running('sheet-in') === 1, 'sheet slides in');
+  await p.waitForTimeout(600);
+  await p.click('.checks input[type=checkbox] >> nth=0'); await p.waitForTimeout(40);
+  ok(await running('sheet-in') === 0, 'sheet does not replay on re-render');
+  await p.waitForTimeout(300);
+  await p.click('.sheet [data-act=close-card]'); await p.waitForTimeout(40);
+  ok(await running('sheet-out') === 1 && await p.locator('.sheet').count() === 1, 'sheet slides out');
+  await p.waitForTimeout(400);
+  ok(await p.locator('.sheet').count() === 0, 'sheet gone after exit');
+  console.log('ERRORS', JSON.stringify(errs)); await b.close();
+})();

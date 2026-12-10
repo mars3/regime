@@ -40,7 +40,7 @@ const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSyn
   await page.fill('#cf-note', 'Проверка'); await page.click('form[data-form=add-note] button');
   await page.press('#cf-title','End'); await page.type('#cf-title', ' X');
   await page.selectOption('#cf-prio', 'critical');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(350);
   console.log('sheet closed', await page.locator('.sheet').count() === 0);
   for (const v of ['list', 'calendar', 'gantt', 'canvas', 'stars', 'volume', 'site']) {
     await page.click(`[data-act=view][data-id=${v}]`);
