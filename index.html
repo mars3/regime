@@ -7,6 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
+<script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f0464f'/%3E%3Crect x='6.5' y='6.5' width='19' height='19' rx='3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
@@ -517,6 +518,91 @@ main[data-enter]{animation:page-in .34s var(--ease-out)}
 .sheet textarea.title{resize:none;overflow:hidden;line-height:1.25;min-height:44px;overflow-wrap:anywhere}
 @media (max-width:380px){.top-in{gap:6px;padding-left:8px}.top .seg button{padding:0 9px}.acct-in{padding:0 10px}.meter{padding:0 2px}.meter span{font-size:10px}.top .brand>span:last-child{display:none}}
 @media (max-width:360px){.toolbar select.field{flex:1 1 100%}}
+
+/* ───────────── Settings ───────────── */
+.settings{position:fixed;z-index:60;left:50%;top:50%;translate:-50% -50%;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;
+  padding:20px;border-radius:var(--r-xl);background:var(--glass-strong)}
+.settings[data-enter]{animation:pop-in .22s var(--ease-out)}
+.settings.out{animation:menu-out .16s var(--ease-out) forwards}
+.set-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.set-head h2{font-size:22px}
+.set-k{font-size:13px;font-weight:650;color:var(--muted);margin:0 0 10px;font-family:var(--font)}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:420px){.themes{grid-template-columns:1fr}}
+.theme-opt{display:grid;gap:6px;padding:10px 10px 12px;border-radius:var(--r-md);text-align:left;border:2px solid transparent;transition:border-color .2s,transform .16s var(--ease-out)}
+.theme-opt:active{transform:scale(.98)}
+.theme-opt[aria-checked="true"]{border-color:var(--tint)}
+.theme-opt b{font-size:15px;display:flex;align-items:center;gap:6px}
+.theme-opt b svg{color:var(--tint);opacity:0;transition:opacity .2s}
+.theme-opt[aria-checked="true"] b svg{opacity:1}
+/* миниатюры тем рисуются сами по себе, не зависят от текущей темы */
+.tp{position:relative;height:92px;border-radius:14px;overflow:hidden;display:block}
+.tp i{position:absolute;display:block}
+.tp-glass{background:radial-gradient(60% 90% at 15% 20%,rgba(176,52,78,.8),transparent 70%),radial-gradient(60% 80% at 90% 90%,rgba(78,82,190,.75),transparent 70%),#0c0f22}
+.tp-glass i{background:rgba(150,160,200,.28);border:1px solid rgba(255,255,255,.22);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.tp-glass i:nth-child(1){left:10px;right:10px;top:10px;height:16px;border-radius:999px}
+.tp-glass i:nth-child(2){left:10px;width:46%;top:34px;bottom:10px}
+.tp-glass i:nth-child(3){right:10px;width:36%;top:34px;height:26px;background:linear-gradient(180deg,#d63a44,#b82a34);border-color:transparent;border-radius:999px}
+.tp-soft{background:linear-gradient(145deg,#f2f6fb,#dde5f0)}
+.tp-soft i{background:linear-gradient(145deg,#f4f7fc,#e3eaf4);border-radius:10px;box-shadow:4px 4px 9px #c2ccdb,-4px -4px 9px #fff}
+.tp-soft i:nth-child(1){left:10px;right:10px;top:10px;height:16px;border-radius:999px}
+.tp-soft i:nth-child(2){left:10px;width:46%;top:36px;bottom:10px}
+.tp-soft i:nth-child(3){right:14px;width:30%;top:40px;height:24px;border-radius:7px;background:linear-gradient(180deg,#f0493c,#c9281f);box-shadow:3px 3px 8px #c2ccdb,-3px -3px 8px #fff}
+.set-note{margin-top:14px;font-size:12.5px;color:var(--muted)}
+
+/* ───────────── Тема «Мягкая» (неоморфизм) ─────────────
+   Светлый серо-голубой «пластик»: поверхности выдавлены из фона двумя тенями (светлая сверху-слева, тёмная снизу-справа),
+   поля и дорожки — вдавлены. Красный — переключатели и главное действие, оранжевый — данные. */
+html[data-theme="soft"]{
+  color-scheme:light;
+  --bg:#e3eaf4; --text:#253044; --muted:#4f5c72; --faint:#5f6b80;
+  --tint:#d0322a; --tint-hi:#e2483c; --tint-soft:rgba(208,50,42,.16); --on-tint:#fff;
+  --data:#ef8a3a; --data-hi:#f6a85f; --data-soft:rgba(239,138,58,.18);
+  --danger:#d93a32; --danger-text:#b3261e; --warn:#d48a1c; --ok:#1f8a5b;
+  --sf:#e6edf6; --sf-hi:#f2f6fb; --sh-d:#bfcadb; --sh-l:#ffffff;
+  --glass:var(--sf); --glass-strong:#ecf1f8; --glass-lite:rgba(255,255,255,.45);
+  --glass-border:rgba(255,255,255,.7); --edge:rgba(255,255,255,.95); --hair:rgba(70,90,120,.14);
+  --shadow:12px 12px 28px var(--sh-d),-10px -10px 24px var(--sh-l);
+  --shadow-sm:5px 5px 12px var(--sh-d),-5px -5px 12px var(--sh-l);
+  --raise:4px 4px 10px var(--sh-d),-4px -4px 10px var(--sh-l);
+  --in:inset 3px 3px 7px var(--sh-d),inset -3px -3px 7px var(--sh-l);
+  --blur:none;
+}
+html[data-theme="soft"] .ambient{background:radial-gradient(70vmax 60vmax at 0% 0%,#f5f8fc,transparent 70%),radial-gradient(80vmax 70vmax at 100% 100%,#d2dbe9,transparent 70%),var(--bg);filter:none;animation:none}
+html[data-theme="soft"] .glass{background:linear-gradient(145deg,var(--sf-hi),var(--sf));border:1px solid rgba(255,255,255,.6);box-shadow:var(--shadow);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-theme="soft"] .glass::before{display:none}
+html[data-theme="soft"] .lite{background:linear-gradient(145deg,var(--sf-hi),var(--sf));border:1px solid rgba(255,255,255,.6);box-shadow:var(--shadow-sm)}
+html[data-theme="soft"] .lite .lite,html[data-theme="soft"] .glass .card.lite{box-shadow:var(--raise)}
+/* вдавленное: поля, дорожки, полосы прогресса */
+html[data-theme="soft"] :is(.field:not(.title),.seg,.views.seg,.prog,.kbar,.g-track){background-color:var(--bg);border-color:transparent;box-shadow:var(--in)}
+html[data-theme="soft"] .field:not(.title):focus{border-color:var(--tint);box-shadow:var(--in),0 0 0 3px var(--tint-soft)}
+html[data-theme="soft"] .search.glass{box-shadow:var(--in);background:var(--bg)}
+html[data-theme="soft"] .g-track{border-radius:999px;height:30px;margin-top:7px}
+html[data-theme="soft"] .g-bar{top:4px}
+/* выпуклое: кнопки, выбранный сегмент, чипы */
+html[data-theme="soft"] :is(.btn:not(.primary):not(.ghost),.chip,.ai-q button,.badge){background:linear-gradient(145deg,var(--sf-hi),var(--sf));border-color:rgba(255,255,255,.7);box-shadow:var(--raise)}
+html[data-theme="soft"] :is(.btn:not(.primary):not(.ghost),.chip):active{box-shadow:var(--in)}
+@media (hover:hover) and (pointer:fine){html[data-theme="soft"] .btn:not(.primary):not(.ghost):hover{background:var(--sf-hi)}}
+html[data-theme="soft"] .btn.primary{border-color:transparent;background:linear-gradient(180deg,#e2483c,#c22a22);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),5px 5px 12px var(--sh-d),-4px -4px 10px var(--sh-l)}
+html[data-theme="soft"] .chip[aria-pressed="true"]{background:var(--tint);color:#fff;box-shadow:var(--in)}
+html[data-theme="soft"] :is(.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.seg-pill){background:linear-gradient(145deg,var(--sf-hi),var(--sf));box-shadow:var(--raise)}
+html[data-theme="soft"] .seg.pilled button[aria-pressed="true"],html[data-theme="soft"] .seg.pilled button[aria-selected="true"]{background:transparent;box-shadow:none}
+html[data-theme="soft"] .badge.late{background:rgba(217,58,50,.1);box-shadow:none}
+/* поверх всего */
+html[data-theme="soft"] .menu{background:linear-gradient(145deg,#f3f6fb,#e2e9f3);box-shadow:16px 16px 40px rgba(150,165,190,.55),-8px -8px 24px #fff}
+@media (hover:hover) and (pointer:fine){html[data-theme="soft"] .mi:hover{background:rgba(255,255,255,.7)}}
+html[data-theme="soft"] .mi:focus-visible{background:rgba(255,255,255,.7)}
+html[data-theme="soft"] .scrim{background:rgba(110,128,158,.28)}
+html[data-theme="soft"] .drag-ghost,html[data-theme="soft"] .plane .card.moving{box-shadow:18px 18px 40px var(--sh-d),-8px -8px 20px var(--sh-l)!important}
+/* данные: метки, Гант, рейтинг */
+html[data-theme="soft"] .tag{color:hsl(var(--h) 60% 28%);background:hsla(var(--h),60%,55%,.16)}
+html[data-theme="soft"] .labels button{color:hsl(var(--h) 60% 28%);background:hsla(var(--h),60%,55%,.12);box-shadow:none}
+html[data-theme="soft"] .labels button[aria-pressed="true"]{border-color:hsl(var(--h) 55% 40%);background:hsla(var(--h),60%,55%,.26)}
+html[data-theme="soft"] .g-bar{background:linear-gradient(180deg,#f6a85f,#ef8a3a);border-color:rgba(255,255,255,.5);box-shadow:3px 3px 7px var(--sh-d),-2px -2px 6px var(--sh-l)}
+html[data-theme="soft"] .g-bar.late{background:linear-gradient(180deg,var(--tint-hi),var(--tint))}
+html[data-theme="soft"] .rank li:first-child .place{color:var(--danger-text)}
+html[data-theme="soft"] .ava{box-shadow:3px 3px 7px var(--sh-d),-2px -2px 6px var(--sh-l)}
+html[data-theme="soft"] .skip{background:var(--sf-hi)}
 @media (pointer:coarse){input:not(.title),textarea,select,.toolbar .search input,.toolbar select.field{font-size:16px}}
 </style>
 </head>
@@ -605,6 +691,7 @@ const ICONS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   down: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/>',
   spark: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><path d="M19 15c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5z"/>',
@@ -922,6 +1009,7 @@ function renderUnsafe() {
       document.title = `${b.title} · regime`;
     }
   }
+  if (ui.settings && !ui.auth) $app.insertAdjacentHTML('beforeend', settingsHTML());
   putScroll($app, scroll); putFocus(focus); fitTitle(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
 }
@@ -1103,9 +1191,39 @@ function menuHTML() {
     ${item('menu-home', 'grid', 'Все доски', `aria-current="${!ctx}"`)}
     ${ctx ? `<p class="mh">${esc(ctx.b.title)}</p>${VIEWS.map(([k, n]) => item('view', k, n, `data-id="${k}" aria-current="${ctx.view === k}"`)).join('')}` : ''}
     <hr>
+    ${item('settings', 'sliders', 'Настройки')}
     ${session ? item('account', 'user', `@${esc(session.nick)} · выйти`) : item('login', 'user', 'Войти')}
   </nav>`;
 }
+/* ───────────── Оформление ───────────── */
+const THEMES = [['glass', 'Ночное стекло', 'Тёмная: дымчатое стекло и бордовые переливы'], ['soft', 'Мягкая', 'Светлая: выпуклые поверхности, как из пластика']];
+const themeNow = () => (store.get('regime-theme') === 'soft' ? 'soft' : 'glass');
+function applyTheme(t) {
+  const soft = t === 'soft', root = document.documentElement;
+  if (soft) root.dataset.theme = 'soft'; else delete root.dataset.theme;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', soft ? '#e3eaf4' : '#0c0f22');
+  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', soft ? 'light' : 'dark');
+}
+function settingsHTML() {
+  const cur = themeNow();
+  return `<div class="scrim" data-act="settings-close" data-enter="set-scrim"></div>
+  <section class="settings glass" role="dialog" aria-modal="true" aria-labelledby="set-h" tabindex="-1" data-enter="settings">
+    <div class="set-head"><h2 id="set-h">Настройки</h2><button class="btn icon sm ghost" type="button" data-act="settings-close" aria-label="Закрыть">${icon('close', 18)}</button></div>
+    <h3 class="set-k" id="set-theme">Оформление</h3>
+    <div class="themes" role="radiogroup" aria-labelledby="set-theme">${THEMES.map(([id, name, note]) =>
+      `<button class="theme-opt lite" id="th-${id}" type="button" role="radio" aria-checked="${cur === id}" tabindex="${cur === id ? 0 : -1}" data-act="theme" data-id="${id}">
+        <span class="tp tp-${id}" aria-hidden="true"><i></i><i></i><i></i></span>
+        <b>${name}${icon('check', 16)}</b><span class="xs muted">${note}</span></button>`).join('')}</div>
+    <p class="set-note">Сохраняется на этом устройстве.</p>
+  </section>`;
+}
+function setTheme(t) {
+  if (t === themeNow()) return;
+  const swap = () => { store.set('regime-theme', t); applyTheme(t); render(); document.getElementById(`th-${t}`)?.focus({ preventScroll: true }); };
+  // смена темы — мягкое перетекание целиком, без сдвигов; при «меньше движения» — сразу
+  if (document.startViewTransition && !calm.matches) document.startViewTransition(swap); else swap();
+}
+applyTheme(themeNow());
 const SYNC_TXT = { idle: '', saving: 'сохраняется…', ok: 'сохранено в аккаунте', offline: 'нет связи — сохранено на устройстве', error: 'ошибка синхронизации' };
 function acctHTML() {
   if (!session) return `<button class="btn sm acct-in" id="acct" type="button" data-act="login">Войти</button>`;
@@ -1570,6 +1688,9 @@ const CLICK = {
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
   view: (el) => { ui.menu = false; setView(el.dataset.id); },
+  settings: () => { ui.menu = false; ui.settings = true; render(); document.querySelector(`#th-${themeNow()}`)?.focus(); },
+  'settings-close': () => { leave('.settings, .scrim[data-enter="set-scrim"]', 200); ui.settings = false; render(); document.querySelector('.brand')?.focus({ preventScroll: true }); },
+  theme: (el) => setTheme(el.dataset.id),
   menu: (el) => { ui.menuFrom = el.classList.contains('view-now') ? '.view-now' : '.brand'; ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
   'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },
   'menu-home': () => { ui.menu = false; go('#/'); },
@@ -1688,12 +1809,13 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
+    if (ui.settings) { CLICK['settings-close'](); return; }
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
     if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
     if (ui.sideOpen) { CLICK['toggle-side'](); document.querySelector('[data-act=toggle-side]')?.focus(); return; }
   }
   if (e.key === 'Tab') { // фокус не уходит из открытого модального окна
-    const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.sheet:not(.out)');
+    const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.settings:not(.out)') || document.querySelector('.sheet:not(.out)');
     if (m) {
       const f = [...m.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent);
       const first = f[0], last = f[f.length - 1];
@@ -1702,13 +1824,14 @@ document.addEventListener('keydown', (e) => {
       if (!e.shiftKey && t === last) { e.preventDefault(); first?.focus(); return; }
     }
   }
-  const grp = t.closest?.('[role=tablist],[role=menu]');
+  const grp = t.closest?.('[role=tablist],[role=menu],[role=radiogroup]');
   if (grp && /^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key) && !typing) {
-    const items = [...grp.querySelectorAll('[role=tab],[role=menuitem]')].filter((x) => !x.disabled), i = items.indexOf(t);
-    const vert = grp.getAttribute('role') === 'menu', next = vert ? 'ArrowDown' : 'ArrowRight', prev = vert ? 'ArrowUp' : 'ArrowLeft';
-    if (i >= 0 && [next, prev, 'Home', 'End'].includes(e.key)) {
+    const items = [...grp.querySelectorAll('[role=tab],[role=menuitem],[role=radio]')].filter((x) => !x.disabled), i = items.indexOf(t);
+    const vert = grp.getAttribute('role') === 'menu', radio = grp.getAttribute('role') === 'radiogroup', next = vert ? 'ArrowDown' : 'ArrowRight', prev = vert ? 'ArrowUp' : 'ArrowLeft';
+    const key = radio && e.key === 'ArrowDown' ? next : radio && e.key === 'ArrowUp' ? prev : e.key; // в группе радио работают обе пары стрелок
+    if (i >= 0 && [next, prev, 'Home', 'End'].includes(key)) {
       e.preventDefault();
-      const to = items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === next ? 1 : -1) + items.length) % items.length];
+      const to = items[key === 'Home' ? 0 : key === 'End' ? items.length - 1 : (i + (key === next ? 1 : -1) + items.length) % items.length];
       if (vert) to.focus(); else { const id = to.dataset.id, act = to.dataset.act; to.click(); (document.querySelector(`[data-act="${act}"][data-id="${id}"]`) || to).focus(); }
       return;
     }

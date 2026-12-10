@@ -11,7 +11,7 @@ const URL = 'file://' + (process.env.APP_HTML || path.join(__dirname, '..', 'ind
     await p.goto(URL + '#/b/b-stage?v=kanban'); await p.waitForTimeout(300);
     ok(await p.locator('.menu:not(.out)').count() === 0, n + ' menu closed at start');
     await p.click('.brand'); await p.waitForTimeout(200);
-    ok(await p.locator('.menu .mi').count() === 8, n + ' menu has 8 items');
+    ok(await p.locator('.menu .mi').count() === 9, n + ' menu has 9 items');
     const xs = await p.$$eval('.menu .mi', (els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     ok(new Set(xs).size === 1, n + ' items stacked vertically');
     await p.click('.menu [data-act=view][data-id=gantt]'); await p.waitForTimeout(200);
@@ -28,6 +28,17 @@ const URL = 'file://' + (process.env.APP_HTML || path.join(__dirname, '..', 'ind
       await p.click('.menu [data-act=menu-home]'); await p.waitForTimeout(200);
       ok(await p.locator('a.tile').count() > 0, n + ' «Все доски» goes home');
     }
+    // Настройки: оформление переключается, сохраняется и переживает перерисовку
+    await p.click('.brand'); await p.click('.menu [data-act=settings]'); await p.waitForTimeout(300);
+    ok(await p.locator('.settings [role=radio]').count() === 2, n + ' settings show 2 themes');
+    ok(await p.evaluate(() => document.activeElement.id) === 'th-glass', n + ' focus on current theme');
+    await p.click('#th-soft'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => document.documentElement.dataset.theme === 'soft' && localStorage.getItem('regime-theme') === 'soft'), n + ' soft theme applied and saved');
+    ok(await p.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(227, 234, 244)', n + ' soft background');
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => !document.documentElement.dataset.theme && document.activeElement.id === 'th-glass'), n + ' arrow key back to glass');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    ok(await p.locator('.settings:not(.out)').count() === 0 && !(await p.evaluate(() => ui.settings)), n + ' Esc closes settings');
   }
   console.log('ERRORS', JSON.stringify(errs)); await b.close();
 })();
