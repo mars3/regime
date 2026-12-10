@@ -640,6 +640,22 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .be-form{display:grid;gap:14px}
 .be-form textarea{resize:vertical;min-height:84px}
 .be-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+/* Участники и приватные доски */
+.tile.locked{width:100%;height:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.tile.locked h3,.tile.locked p{color:var(--muted)}
+.lock-art{color:var(--faint)}.lock-art svg{width:34px;height:34px}
+.lock{display:inline-flex;vertical-align:-.08em;margin-right:.3em;color:var(--muted)}
+.t-mem{display:inline-flex;align-items:center;gap:4px}
+.nb-priv{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted)}.nb-priv input{flex:none}
+.inv-row{flex-wrap:wrap}.inv-k{display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1 1 220px}.inv-k>svg{flex:none;margin-top:2px}.inv-k b{display:block;overflow-wrap:anywhere}
+.inv-act{display:flex;gap:8px;flex:none;margin-left:auto}
+.mb-btn{gap:8px;padding-inline:10px 12px}.ava-stack{display:inline-flex}.ava-stack .ava{margin-left:-7px;box-shadow:0 0 0 2px var(--bg,#000)}.ava-stack .ava:first-child{margin-left:0}
+.mb-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:2px}.mb-list li{display:flex;align-items:center;gap:10px;min-height:48px}
+.mb-k{display:flex;flex-direction:column;min-width:0;flex:1}.mb-k b{overflow-wrap:anywhere}
+.mb-inv select{flex:1;min-width:0}
+.mb-priv{display:flex;align-items:center;gap:8px;margin-top:14px;min-height:44px;cursor:pointer}
+.members .danger-text{color:var(--danger-text);margin-top:8px}
+.join-banner{flex-wrap:wrap}.join-banner>span{flex:1 1 220px}
 .pc-link{margin-top:14px}
 .pc-title{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
 .pc-sum{margin:10px 0 18px;color:var(--muted);font-size:14.5px}
@@ -837,6 +853,8 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
   send: '<path d="M4.5 12 20 4.5 15.5 20l-3.5-6.5L4.5 12z"/><path d="m12 13.5 8-9"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1.2-3.6 3.7-5.5 6.5-5.5s5.3 1.9 6.5 5.5"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.8 2.9 2.5 3.5 5.2"/>',
   left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
 };
 const icon = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -1205,7 +1223,7 @@ function pcPage(y) {
 // Доски пространства «Бюро» общие: лежат в таблице team_boards, их видят и правят все вошедшие пользователи.
 // Локально они живут в S.boards вместе с личными; team.base — последняя версия каждой доски с сервера.
 // Свои правки отправляем с проверкой версии; если кто-то успел раньше — сливаем по карточкам, колонкам и меткам.
-const team = { base: {}, timer: 0, busy: false, again: false };
+const team = { base: {}, dir: {}, timer: 0, busy: false, again: false };
 const isTeam = (b) => b.space === 'team';
 const teamKey = () => `regime-team:${session.user.id}`;
 function teamLoad() { try { team.base = (session && JSON.parse(store.get(teamKey()))) || {}; } catch { team.base = {}; } }
@@ -1214,6 +1232,16 @@ function teamStore() { try { if (session) store.set(teamKey(), JSON.stringify(te
 const personalState = () => ({ ...S, boards: S.boards.filter((b) => !isTeam(b) || !team.base[b.id]) });
 /** JSON с упорядоченными ключами: jsonb на сервере переставляет ключи, а сравнивать нужно по смыслу. */
 const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+// Участники: открытую доску видят все, правят участники; приватную видно в списке, а открыть может только участник.
+// team.dir — каталог досок с сервера (board_directory): приватность, участники, приглашение мне.
+const teamDir = (b) => (isTeam(b) && session ? team.dir[b.id] : null);
+/** Править можно личную доску, свою новую и общую, где ты участник. Пока каталог не пришёл — не запрещаем: проверит сервер. */
+const canEdit = (b) => { const d = teamDir(b); return !d || d.is_member; };
+const isOwner = (b) => { const d = teamDir(b); return !!session && (d ? d.owner_id === session.user.id : !team.base[b.id] || team.base[b.id].owner === session.user.id); };
+const isPrivate = (b) => { const d = teamDir(b); return d ? d.private : !!b.private; };
+/** Люди доски: на общей — её участники, на личной — все. */
+const boardPeople = (b) => { const m = teamDir(b)?.members; return m ? S.people.filter((p) => m.includes(p.id.slice(2))) : S.people; };
+const readOnly = () => ui.f.guest || !!(ctx && !canEdit(ctx.b));
 const canArchive = (b) => !isTeam(b) || !session || !team.base[b.id] || !team.base[b.id].owner || team.base[b.id].owner === session.user.id;
 /** Трёхстороннее слияние доски: что поменяли здесь — берём отсюда, остальное — с сервера. */
 function merge3(base, mine, theirs) {
@@ -1252,7 +1280,12 @@ async function teamSync() {
   team.busy = true; team.again = false;
   let changed = false;
   try {
-    const rows = await sb('/rest/v1/team_boards?select=id,version,owner_id,data&order=created_at.desc') || [];
+    const [got, dir] = await Promise.all([
+      sb('/rest/v1/team_boards?select=id,version,owner_id,data&order=created_at.desc'),
+      sb('/rest/v1/rpc/board_directory', { method: 'POST', body: {} }).catch((e) => { if (e.code === 'network') throw e; return null; }),
+    ]);
+    const rows = got || [];
+    if (Array.isArray(dir)) { const next = Object.fromEntries(dir.map((d) => [d.id, d])); if (canon(next) !== canon(team.dir)) { team.dir = next; changed = true; } }
     const remote = new Map(rows.map((r) => [r.id, r]));
     for (const r of rows) {
       const local = boardById(r.id), base = team.base[r.id];
@@ -1270,18 +1303,19 @@ async function teamSync() {
     for (const b of S.boards.filter(isTeam)) {
       const base = team.base[b.id];
       if (base && canon(b) === canon(base.data)) continue;
+      if (base && !canEdit(b)) { replaceInPlace(b, clone(base.data)); changed = true; continue; } // не участник — правки не отправляем
       const sel = 'select=id,version,owner_id,data';
       let res;
       try {
         res = base
         ? await sb(`/rest/v1/team_boards?id=eq.${encodeURIComponent(b.id)}&version=eq.${base.version}&${sel}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { data: b } })
-        : await sb(`/rest/v1/team_boards?${sel}`, { method: 'POST', headers: { Prefer: 'return=representation,resolution=ignore-duplicates' }, body: { id: b.id, data: b } });
+        : await sb(`/rest/v1/team_boards?${sel}`, { method: 'POST', headers: { Prefer: 'return=representation,resolution=ignore-duplicates' }, body: { id: b.id, data: b, private: !!b.private } });
       } catch (e) {
         if (e.code !== 'not_owner') throw e;
         b.archived = base.data.archived; changed = true; team.again = true; // архив меняет только автор — возвращаем как было
         toast('Отправить доску бюро в архив или вернуть её может только автор'); continue;
       }
-      if (res?.[0]) { team.base[b.id] = teamRow(res[0]); changed = true; }
+      if (res?.[0]) { if (!base) team.again = true; team.base[b.id] = teamRow(res[0]); changed = true; } // новая доска — сразу подтянем её участников
       else team.again = true; // кто-то сохранил раньше — заберём его версию и сольём на следующем круге
     }
     if (changed) { teamStore(); persist(); softRender(); }
@@ -1291,6 +1325,22 @@ async function teamSync() {
     team.busy = false;
     if (team.again) setTimeout(teamSync, 400);
   }
+}
+const MEMBER_ERR = {
+  invite_required: 'Доска приватная: войти можно только по приглашению', not_member: 'Приглашать могут только участники доски',
+  not_owner: 'Это может сделать только автор доски', owner_stays: 'Автор не может выйти из своей доски', not_found: 'Доска или человек не найдены',
+};
+/** Действие с участниками: вызвать функцию на сервере, сообщить итог и сразу подтянуть доски. fn = null — отклонить приглашение. */
+async function boardRpc(fn, args, ok) {
+  if (!session) return false;
+  try {
+    if (fn) await sb(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
+    else await sb(`/rest/v1/board_invites?board_id=eq.${encodeURIComponent(args.bid)}&user_id=eq.${session.user.id}`, { method: 'DELETE' });
+  } catch (e) { toast(MEMBER_ERR[e.code] || e.message || 'Не получилось — попробуйте ещё раз'); return false; }
+  while (team.busy) await new Promise((r) => setTimeout(r, 60));
+  await teamSync();
+  render(); if (ok) toast(ok);
+  return true;
 }
 function teamLoop() {
   clearTimeout(team.timer); team.timer = 0;
@@ -1438,10 +1488,10 @@ const touch = (b) => { b.updated = iso(); };
 
 const A = {
   setSpace(s) { S.space = s; },
-  addBoard(title, kind = 'board') {
+  addBoard(title, kind = 'board', priv = false) {
     const id = uid('b');
     S.boards.unshift({
-      id, space: S.space, kind, title: title.trim() || 'Без названия', blurb: '', archived: false, updated: iso(),
+      id, space: S.space, kind, ...(priv && S.space === 'team' ? { private: true } : {}), title: title.trim() || 'Без названия', blurb: '', archived: false, updated: iso(),
       columns: (COLUMNS[kind] || COLUMNS.board).map((t, i) => ({ id: uid('c'), title: t, order: i, collapsed: false })), cards: [], labels: [],
     });
     return id;
@@ -1571,6 +1621,7 @@ function renderUnsafe() {
   }
   if (ui.settings && !ui.auth) $app.insertAdjacentHTML('beforeend', settingsHTML());
   if (ui.boardEdit && ctx && !ui.auth) $app.insertAdjacentHTML('beforeend', boardEditHTML());
+  if (ui.members && ctx && !ui.auth) $app.insertAdjacentHTML('beforeend', membersHTML());
   if (ui.profile && !ui.auth) $app.insertAdjacentHTML('beforeend', profileHTML());
   if (chat.open && session && !ui.auth) $app.insertAdjacentHTML('beforeend', chatHTML());
   putScroll($app, scroll); putFocus(focus); fitTitle(); fitChatInput(); motion();
@@ -1707,7 +1758,7 @@ function putFocus(f) {
 function grabScroll(root) { const m = {}; root.querySelectorAll('[data-scroll]').forEach((el) => { m[el.dataset.scroll] = [el.scrollLeft, el.scrollTop]; }); return m; }
 function putScroll(root, m) { root.querySelectorAll('[data-scroll]').forEach((el) => { const v = m[el.dataset.scroll]; if (v) { el.scrollLeft = v[0]; el.scrollTop = v[1]; } }); }
 function resetBoardUi(id) {
-  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false;
+  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false; ui.members = false;
   aiStop(); ui.ai = aiFresh();
   const t = new Date(); ui.cal = { y: t.getFullYear(), m: t.getMonth(), sel: iso(t) };
 }
@@ -1800,6 +1851,26 @@ function boardEditHTML() {
         <button class="btn primary" type="submit">Сохранить</button>
       </div>
     </form>
+  </section>`;
+}
+function membersHTML() {
+  const b = ctx?.b, d = b && teamDir(b); if (!d) return '';
+  const own = isOwner(b), mine = canEdit(b);
+  const people = (d.members || []).map((id) => person(`u-${id}`) || { id: `u-${id}`, name: 'Участник', initials: '?', title: '' });
+  const others = chatPeople().filter((p) => !(d.members || []).includes(p.id.slice(2)));
+  return `<div class="scrim" data-act="members-close" data-enter="mb-scrim"></div>
+  <section class="settings members glass" role="dialog" aria-modal="true" aria-labelledby="mb-h" tabindex="-1" data-enter="members">
+    <div class="set-head"><h2 id="mb-h">Участники · ${d.member_count}</h2><button class="btn icon sm ghost" type="button" data-act="members-close" aria-label="Закрыть">${icon('close', 18)}</button></div>
+    <p class="xs muted">${d.private ? 'Приватная доска: в списке её видят все, а открыть могут только участники. Войти — по приглашению.' : 'Открытая доска: смотреть могут все в бюро, править — участники. Присоединиться может любой.'}</p>
+    <ul class="mb-list">${people.map((p) => { const id = p.id.slice(2); return `<li>${avatar(p)}<span class="mb-k"><b>${esc(p.name)}${p.id === S.meId ? ' <span class="xs muted">· вы</span>' : ''}</b>
+      <span class="xs muted one">${id === d.owner_id ? 'автор доски' : esc(p.title || '')}</span></span>
+      ${own && id !== d.owner_id ? `<button class="btn sm ghost" type="button" data-act="member-remove" data-id="${esc(id)}" aria-label="Убрать ${esc(p.name)} из участников">Убрать</button>` : ''}</li>`; }).join('')}</ul>
+    ${mine ? (others.length ? `<form class="inline mb-inv" data-form="member-invite">
+        <select class="field" name="who" aria-label="Кого пригласить" required><option value="">Кого пригласить</option>${others.map((p) => `<option value="${esc(p.id.slice(2))}">${esc(p.name)}${p.nick ? ` · @${esc(p.nick)}` : ''}</option>`).join('')}</select>
+        <button class="btn primary" type="submit">Пригласить</button></form>` : '<p class="xs muted">Все в бюро уже участники этой доски.</p>')
+      : `<button class="btn primary" type="button" data-act="board-join">${d.private ? 'Принять приглашение' : 'Присоединиться'}</button>`}
+    ${own ? `<label class="mb-priv"><input type="checkbox" data-act="board-private" ${d.private ? 'checked' : ''}> ${icon('lock', 16)} Приватная доска</label>` : ''}
+    ${mine && !own ? `<button class="btn ghost danger-text" type="button" data-act="board-leave">Выйти из доски</button>` : ''}
   </section>`;
 }
 function profileHTML() {
@@ -1908,17 +1979,26 @@ function homeBody() {
   const shown = q ? open.filter((b) => b.title.toLowerCase().includes(q) || hits.some((h) => h.b === b)) : open;
   const people = S.space === 'team' ? S.people : S.people.filter((p) => p.id === S.meId);
   const files = S.files.filter((f) => mine.some((b) => b.id === f.boardId));
+  const dir = S.space === 'team' && session ? Object.values(team.dir) : [];
+  const invites = dir.filter((d) => d.invited_by && !d.is_member);
+  const locked = dir.filter((d) => d.private && !d.is_member && !boardById(d.id) && (!q || (d.title || '').toLowerCase().includes(q)));
 
   return `${hits.length ? `<ul class="results glass">${hits.slice(0, 8).map(({ b, c }) =>
       `<li><a class="row" href="${href(b.id, 'kanban', c.id)}"><span>${esc(c.title)}</span><span class="muted small">${esc(b.title)}</span></a></li>`).join('')}</ul>`
     : q.length >= 2 && !shown.length ? `<p class="note">Ничего не нашлось.</p>` : ''}
 
-  <section class="sec"><div class="sec-head"><h2 class="h2">Открытые</h2><span class="muted num">${shown.length}</span></div>
-    <ul class="boards">${shown.map((b, i) => boardTile(b, today, i)).join('')}
+  ${invites.length ? `<section class="sec"><div class="sec-head"><h2 class="h2">Приглашения</h2><span class="muted num">${invites.length}</span></div>
+    <ul class="list glass">${invites.map((d) => `<li class="row inv-row"><span class="inv-k">${icon(d.private ? 'lock' : 'users', 17)}<span><b>${esc(d.title || 'Без названия')}</b>
+      <span class="xs muted">приглашение от ${esc(person(`u-${d.invited_by}`)?.name || 'участника')}</span></span></span>
+      <span class="inv-act"><button class="btn sm ghost" type="button" data-act="board-decline" data-id="${esc(d.id)}">Отклонить</button><button class="btn sm primary" type="button" data-act="board-accept" data-id="${esc(d.id)}">Принять</button></span></li>`).join('')}</ul></section>` : ''}
+
+  <section class="sec"><div class="sec-head"><h2 class="h2">Открытые</h2><span class="muted num">${shown.length + locked.length}</span></div>
+    <ul class="boards">${shown.map((b, i) => boardTile(b, today, i)).join('')}${locked.map((d, i) => lockedTile(d, shown.length + i)).join('')}
       <li><form class="newboard glass" data-form="new-board">
         <h3 style="font-size:17px">Новая доска</h3>
         <input class="field" id="nb-title" name="title" enterkeyhint="go" placeholder="Название" aria-label="Название доски" required maxlength="120">
         <p class="xs muted">Колонки: ${COLUMNS.board.join(' → ')}. Их можно переименовать, добавить и убрать.</p>
+        ${S.space === 'team' && session ? `<label class="nb-priv small"><input type="checkbox" name="priv"> ${icon('lock', 15)} Приватная — войти только по приглашению</label>` : ''}
         <button class="btn primary" type="submit">${icon('plus')} Создать</button>
       </form></li>
     </ul></section>
@@ -1941,13 +2021,22 @@ function boardTile(b, today, i = 0) {
   const late = vis.filter((c) => isLate(c, today)).length;
   const done = vis.filter((c) => c.done).length;
   const pct = vis.length ? Math.round((done / vis.length) * 100) : 0;
+  const d = teamDir(b);
   return `<li><a class="tile glass" href="${href(b.id)}" data-enter="t:${esc(b.id)}" data-stagger style="--i:${i}">
     <div class="art">${kindArt(b.kind)}</div>
-    <h3>${esc(b.title)}</h3><p>${esc(b.blurb || 'Без описания')}</p>
+    <h3>${isPrivate(b) ? `<span class="lock" title="Приватная доска">${icon('lock', 16)}</span>` : ''}${esc(b.title)}</h3><p>${esc(b.blurb || 'Без описания')}</p>
     <div class="bar" title="Выполнено ${pct}%"><i data-bar="t:${esc(b.id)}" style="width:${pct}%"></i></div>
     <div class="meta"><span>${vis.length} ${plural(vis.length, 'карточка', 'карточки', 'карточек')}</span>
-      ${late ? `<span class="badge late">просрочено ${late}</span>` : ''}<span style="margin-left:auto">${fmtDate(b.updated)}</span></div>
+      ${late ? `<span class="badge late">просрочено ${late}</span>` : ''}${d ? `<span class="t-mem" title="Участники">${icon('users', 14)}${d.member_count}${d.is_member ? '' : ' · вы не участник'}</span>` : ''}<span style="margin-left:auto">${fmtDate(b.updated)}</span></div>
   </a></li>`;
+}
+function lockedTile(d, i) {
+  const n = d.member_count;
+  return `<li><button class="tile glass locked" type="button" data-act="locked-board" data-id="${esc(d.id)}" data-enter="t:${esc(d.id)}" data-stagger style="--i:${i}">
+    <div class="art lock-art">${icon('lock', 34)}</div>
+    <h3>${esc(d.title || 'Без названия')}</h3><p>Приватная доска. Открыть можно только по приглашению участника.</p>
+    <div class="meta"><span class="t-mem">${icon('users', 14)}${n} ${plural(n, 'участник', 'участника', 'участников')}</span>${d.invited_by ? '<span class="badge">вас пригласили</span>' : ''}</div>
+  </button></li>`;
 }
 function kindArt(k) {
   const s = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"';
@@ -1967,22 +2056,25 @@ function visibleCards(b, f, today) {
     (f.late && !isLate(c, today)) || (q && !`${c.title} ${c.body}`.toLowerCase().includes(q))));
 }
 function boardPage() {
-  const { b, view } = ctx, g = ui.f.guest;
+  const { b, view } = ctx, g = readOnly(), d = teamDir(b);
+  const mem = d?.members ? d.members.map((id) => person(`u-${id}`)).filter(Boolean) : [];
   return `<main id="main" tabindex="-1" class="page" data-enter="p:b:${esc(b.id)}">
     <div class="bhead">
       <div class="titles">
         <a class="crumb" href="#/">${icon('back', 16)} Все доски</a>
-        <h1 class="h1">${esc(b.title)}</h1>
+        <h1 class="h1">${isPrivate(b) ? `<span class="lock" title="Приватная доска">${icon('lock', 22)}</span>` : ''}${esc(b.title)}</h1>
         ${b.blurb ? `<p class="muted" style="margin-top:8px;max-width:720px">${esc(b.blurb)}</p>` : ''}
       </div>
       <div class="actions">
+        ${d ? `<button class="btn mb-btn" type="button" data-act="members" title="Участники доски" aria-label="Участники доски: ${d.member_count}"><span class="ava-stack">${mem.slice(0, 3).map((p) => avatar(p, 1)).join('') || icon('users', 17)}</span><span class="num">${d.member_count}</span></button>` : ''}
         ${g ? '' : `<button class="btn primary" type="button" data-act="new-card">${icon('plus')} Карточка</button>`}
         ${g ? '' : `<button class="btn icon" type="button" data-act="board-edit" title="Изменить доску" aria-label="Изменить название и описание доски">${icon('edit')}</button>`}
         <button class="btn icon hide-m" type="button" data-act="export" title="Скачать JSON" aria-label="Скачать доску в JSON">${icon('down')}</button>
         ${g || !canArchive(ctx.b) ? '' : `<button class="btn icon hide-m" type="button" data-act="archive-board" title="В архив" aria-label="Отправить доску в архив">${icon('archive')}</button>`}
       </div>
     </div>
-    ${g ? `<div class="banner glass">${icon('eye')} Гостевой просмотр: скрытые карточки не видны, править нельзя.</div>` : ''}
+    ${ui.f.guest ? `<div class="banner glass">${icon('eye')} Гостевой просмотр: скрытые карточки не видны, править нельзя.</div>`
+      : g ? `<div class="banner glass join-banner">${icon('users')}<span>Вы не участник этой доски: смотреть можно, править нельзя.${d?.invited_by ? ' Вас пригласили.' : ''}</span><button class="btn sm primary" type="button" data-act="board-join">Присоединиться</button></div>` : ''}
     <div class="toolbar glass">
       <button class="btn sm view-now" type="button" data-act="menu" aria-label="${VIEWS.find(([k]) => k === view)?.[1] ?? ''} — сменить вид">${icon(view, 17)}${VIEWS.find(([k]) => k === view)?.[1] ?? ''}${icon('chev', 15)}</button>
       <nav class="views seg" role="tablist" aria-label="Представление">${VIEWS.map(([k, n]) =>
@@ -1990,10 +2082,10 @@ function boardPage() {
       <label class="search">${icon('search', 17)}<span class="sr">Фильтр по тексту</span>
         <input id="f-q" data-in="f-q" type="search" value="${esc(ui.f.q)}" placeholder="Фильтр" autocomplete="off" enterkeyhint="search"></label>
       <select class="field" id="f-who" data-ch="f-who" aria-label="Участник">
-        <option value="">Все люди</option>${S.people.map((p) => `<option value="${p.id}" ${ui.f.who === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+        <option value="">${d ? 'Все участники' : 'Все люди'}</option>${boardPeople(b).map((p) => `<option value="${p.id}" ${ui.f.who === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
       </select>
       <button class="chip" type="button" data-act="f-late" aria-pressed="${ui.f.late}">Просрочено</button>
-      <button class="chip" type="button" data-act="f-guest" aria-pressed="${g}">${icon(g ? 'eyeoff' : 'eye', 15)} Как гость</button>
+      <button class="chip" type="button" data-act="f-guest" aria-pressed="${ui.f.guest}">${icon(ui.f.guest ? 'eyeoff' : 'eye', 15)} Как гость</button>
       <div class="tb-side">${[['ask', 'spark', 'Спросить'], ['files', 'file', `Файлы · ${S.files.filter((f) => f.boardId === b.id).length}`]].map(([id, ic, n]) =>
         `<button class="chip" type="button" data-act="open-side" data-id="${id}" aria-controls="side" aria-expanded="${ui.sideOpen && ui.side === id}" aria-pressed="${ui.sideOpen && ui.side === id}">${icon(ic, 15)} ${n}</button>`).join('')}</div>
     </div>
@@ -2008,7 +2100,7 @@ function viewHTML() {
   const { b, view } = ctx, today = iso();
   const cards = visibleCards(b, ui.f, today);
   ctx.cards = cards;
-  const p = { b, cards, today, locked: ui.f.guest };
+  const p = { b, cards, today, locked: readOnly() };
   switch (view) {
     case 'list': return listView(p);
     case 'calendar': return calendarView(p);
@@ -2299,7 +2391,9 @@ function sheetHTML() {
   const { b, cardId } = ctx;
   const c = b.cards.find((x) => x.id === cardId && !(ui.f.guest && x.hidden));
   if (!c) return '';
-  const L = ui.f.guest, dis = L ? 'disabled' : '';
+  const L = readOnly(), dis = L ? 'disabled' : '';
+  const who = boardPeople(b), cur = person(c.assigneeId);
+  if (cur && !who.includes(cur)) who.push(cur); // назначенный раньше, но уже не участник — оставляем видимым
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const col = b.columns.find((x) => x.id === c.columnId);
   return `<div class="scrim" data-act="close-card" data-enter="sheet-scrim"></div>
@@ -2310,7 +2404,7 @@ function sheetHTML() {
       <textarea class="field title" id="cf-title" data-field="title" rows="1" ${dis} aria-label="Название" maxlength="200" enterkeyhint="done">${esc(c.title)}</textarea>
       <div class="grid2">
         <label class="lbl">Колонка<select class="field" id="cf-col" data-field="columnId" ${dis}>${sortedCols(b).map((x) => opt(x.id, x.title, c.columnId)).join('')}</select></label>
-        <label class="lbl">Ответственный<select class="field" id="cf-who" data-field="assigneeId" ${dis}>${opt('', 'не назначен', c.assigneeId ?? '')}${S.people.map((p) => opt(p.id, `${p.name} · ${p.title}`, c.assigneeId)).join('')}</select></label>
+        <label class="lbl">Ответственный<select class="field" id="cf-who" data-field="assigneeId" ${dis}>${opt('', 'не назначен', c.assigneeId ?? '')}${who.map((p) => opt(p.id, `${p.name} · ${p.title}`, c.assigneeId)).join('')}</select></label>
         <label class="lbl">Начало<input class="field" type="date" id="cf-start" data-field="start" value="${c.start ?? ''}" ${dis}></label>
         <label class="lbl">Срок<input class="field" type="date" id="cf-due" data-field="due" value="${c.due ?? ''}" ${dis}></label>
         <label class="lbl">Приоритет<select class="field" id="cf-prio" data-field="priority" ${dis}>${Object.entries(PRIO).map(([k, v]) => opt(k, v, c.priority)).join('')}</select></label>
@@ -2359,7 +2453,7 @@ function exportJSON() {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function newCard(colId) {
-  if (!ctx || ui.f.guest) return;
+  if (!ctx || readOnly()) return;
   const id = commit(() => A.addCard(ctx.b, colId), 'view');
   if (id) { openCard(id); const t = document.getElementById('cf-title'); t?.focus(); t?.select(); }
 }
@@ -2374,6 +2468,22 @@ const CLICK = {
   'pf-pw-toggle': (el, e) => { e?.preventDefault(); ui.profile.pwOpen = !ui.profile.pwOpen; ui.profile.pwErr = ''; render(); if (ui.profile.pwOpen) document.getElementById('pf-pw0')?.focus(); },
   'sign-out': async () => { if (await confirmBox(`Выйти из аккаунта @${session.nick}?`, 'Выйти')) { ui.profile = null; signOut(); } },
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
+  members: () => { ui.members = true; render(); document.querySelector('.members')?.focus(); },
+  'members-close': () => { leave('.members, .scrim[data-enter="mb-scrim"]', 200); ui.members = false; render(); document.querySelector('[data-act=members]')?.focus({ preventScroll: true }); },
+  'board-join': () => boardRpc('join_board', { bid: ctx.b.id }, 'Вы теперь участник доски'),
+  'board-accept': async (el) => { if (await boardRpc('join_board', { bid: el.dataset.id }, 'Приглашение принято') && boardById(el.dataset.id)) go(href(el.dataset.id)); },
+  'board-decline': (el) => boardRpc(null, { bid: el.dataset.id }, 'Приглашение отклонено'),
+  'locked-board': (el) => { const d = team.dir[el.dataset.id]; if (d?.invited_by) CLICK['board-accept'](el); else toast('Доска приватная: открыть её можно по приглашению участника'); },
+  'board-leave': async () => {
+    const b = ctx.b;
+    if (!await confirmBox(`Выйти из доски «${b.title}»?${isPrivate(b) ? ' Она приватная: вернуться можно только по новому приглашению.' : ''}`, 'Выйти')) return;
+    if (await boardRpc('leave_board', { bid: b.id }, 'Вы вышли из доски')) { ui.members = false; if (!boardById(b.id)) go('#/'); else render(); }
+  },
+  'member-remove': async (el) => {
+    const p = person(`u-${el.dataset.id}`);
+    if (await confirmBox(`Убрать ${p ? p.name : 'участника'} из доски?`, 'Убрать')) boardRpc('leave_board', { bid: ctx.b.id, uid: el.dataset.id }, 'Участник убран');
+  },
+  'board-private': (el) => boardRpc('set_board_private', { bid: ctx.b.id, val: el.checked }, el.checked ? 'Доска стала приватной' : 'Доска открыта для всего бюро'),
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
   view: (el) => { ui.menu = false; setView(el.dataset.id); },
   settings: () => { ui.menu = false; ui.settings = true; render(); document.querySelector(`#th-${themeNow()}`)?.focus(); },
@@ -2506,7 +2616,8 @@ const SUBMIT = {
     if (title !== b.title || blurb !== (b.blurb || '')) { commit(() => { b.title = title; b.blurb = blurb; touch(b); }); toast('Доска обновлена'); } else render();
     document.querySelector('[data-act=board-edit]')?.focus({ preventScroll: true });
   },
-  'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board')); go(href(id)); },
+  'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board', !!f.priv?.checked)); go(href(id)); },
+  'member-invite': (f) => { const who = f.who.value; if (who) boardRpc('invite_to_board', { bid: ctx.b.id, uid: who }, `Приглашение отправлено: ${person(`u-${who}`)?.name || 'участник'}`); },
   'add-column': (f) => commit(() => A.addColumn(ctx.b, f.title.value), 'view'),
   'add-check': (f) => commit(() => { A.addCheck(curCard(), f.v.value); touch(ctx.b); }),
   'add-note': (f) => commit(() => { A.addNote(curCard(), f.v.value); touch(ctx.b); }),
@@ -2604,6 +2715,7 @@ document.addEventListener('keydown', (e) => {
     if (confirmDone) { confirmDone(false); return; }
     if (ui.settings) { CLICK['settings-close'](); return; }
     if (ui.boardEdit) { CLICK['board-edit-close'](); return; }
+    if (ui.members) { CLICK['members-close'](); return; }
     if (ui.profile) { CLICK['profile-close'](); return; }
     if (chat.open) { CLICK[chat.with ? 'chat-back' : 'chat-close'](); return; }
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
