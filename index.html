@@ -5,49 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>regime</title>
 <meta name="description" content="Проектная доска и второй мозг: доски, карточки, сроки, связи, модель и карта.">
-<meta name="theme-color" content="#eef1ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1113" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0c0f22">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230f6e62'/%3E%3Crect x='6.5' y='6.5' width='19' height='19' rx='3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f0464f'/%3E%3Crect x='6.5' y='6.5' width='19' height='19' rx='3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 /* ───────────── Tokens ───────────── */
 :root{
-  color-scheme: light dark;
-  --tint:#0f6e62; --tint-hi:#17a08d; --tint-soft:rgba(15,110,98,.14);
-  --text:#1b1a17; --muted:#5f5a52; --faint:#8b857b;
-  --danger:#c2412d; --warn:#b7791f; --ok:#2f855a;
-  --bg:#e9eeec;
-  --glass:rgba(255,255,255,.46);
-  --glass-strong:rgba(255,255,255,.72);
-  --glass-lite:rgba(255,255,255,.62);
-  --glass-border:rgba(255,255,255,.7);
-  --edge:rgba(255,255,255,.95);
-  --hair:rgba(30,28,24,.09);
-  --shadow:0 18px 40px -18px rgba(24,32,30,.28),0 3px 10px -2px rgba(24,32,30,.08);
-  --shadow-sm:0 6px 16px -8px rgba(24,32,30,.25),0 1px 2px rgba(24,32,30,.06);
-  --blur:blur(24px) saturate(185%);
-  --r-xl:30px; --r-lg:24px; --r-md:18px; --r-sm:13px;
+  /* Палитра «iOS · ночное стекло»: тёмно-синий фон, бордовые и сине-бирюзовые переливы, дымчатое стекло, красный акцент */
+  color-scheme: dark;
+  --tint:#f0464f; --tint-hi:#ff6a71; --tint-soft:rgba(240,70,79,.22); --on-tint:#fff;
+  --text:#f4f5fa; --muted:rgba(226,230,245,.66); --faint:rgba(210,216,238,.42);
+  --data:#c9cff6; --data-hi:#f4f5ff; --data-soft:rgba(201,207,246,.14);
+  --danger:#ff6b6b; --warn:#ffb454; --ok:#5fd4a0;
+  --bg:#0c0f22;
+  --glass:rgba(118,128,172,.20);
+  --glass-strong:rgba(150,160,200,.30);
+  --glass-lite:rgba(190,200,240,.10);
+  --glass-border:rgba(255,255,255,.16);
+  --edge:rgba(255,255,255,.30);
+  --hair:rgba(255,255,255,.10);
+  --shadow:0 24px 48px -20px rgba(4,5,18,.75),0 3px 10px -2px rgba(4,5,18,.4);
+  --shadow-sm:0 8px 18px -10px rgba(4,5,18,.7);
+  --blur:blur(28px) saturate(170%);
+  --r-xl:34px; --r-lg:28px; --r-md:20px; --r-sm:14px;
   --ease:cubic-bezier(.2,.8,.2,1);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable","Segoe UI",Manrope,Roboto,system-ui,sans-serif;
   --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
   --safe-b:env(safe-area-inset-bottom,0px);
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --tint:#3cc4ae; --tint-hi:#6fe0cc; --tint-soft:rgba(60,196,174,.16);
-    --text:#f1efea; --muted:#b2aca2; --faint:#857f76;
-    --danger:#ff8a73; --warn:#f2b45a; --ok:#6fd19a;
-    --bg:#0c1113;
-    --glass:rgba(34,40,44,.46);
-    --glass-strong:rgba(40,47,52,.78);
-    --glass-lite:rgba(255,255,255,.07);
-    --glass-border:rgba(255,255,255,.13);
-    --edge:rgba(255,255,255,.22);
-    --hair:rgba(255,255,255,.09);
-    --shadow:0 20px 44px -18px rgba(0,0,0,.65),0 3px 10px -2px rgba(0,0,0,.35);
-    --shadow-sm:0 6px 16px -8px rgba(0,0,0,.6);
-  }
 }
 @media (prefers-reduced-transparency: reduce){
   :root{--glass:var(--glass-strong);--blur:none}
@@ -75,21 +61,16 @@ svg{flex:none}
 /* Ambient backdrop the glass refracts */
 .ambient{position:fixed;inset:-6vmax;z-index:-1;pointer-events:none;
   background:
-    radial-gradient(42vmax 36vmax at 6% 4%,rgba(18,170,150,.55),transparent 68%),
-    radial-gradient(36vmax 32vmax at 96% 2%,rgba(255,170,80,.52),transparent 68%),
-    radial-gradient(44vmax 40vmax at 88% 96%,rgba(110,130,255,.45),transparent 68%),
-    radial-gradient(38vmax 32vmax at 2% 98%,rgba(250,110,130,.40),transparent 68%),
-    radial-gradient(30vmax 26vmax at 50% 55%,rgba(255,255,255,.55),transparent 70%),
+    repeating-linear-gradient(90deg,rgba(255,255,255,0) 0 5vmax,rgba(255,220,230,.045) 7vmax,rgba(255,255,255,0) 10vmax,rgba(0,0,10,.10) 13vmax,rgba(255,255,255,0) 16vmax),
+    radial-gradient(30vmax 70vmax at 12% 30%,rgba(176,52,78,.62),transparent 70%),
+    radial-gradient(26vmax 64vmax at 62% 18%,rgba(160,44,70,.50),transparent 70%),
+    radial-gradient(28vmax 60vmax at 92% 48%,rgba(150,48,74,.48),transparent 70%),
+    radial-gradient(34vmax 30vmax at 50% 56%,rgba(72,138,156,.42),transparent 70%),
+    radial-gradient(60vmax 34vmax at 40% 104%,rgba(78,82,190,.50),transparent 70%),
+    radial-gradient(40vmax 40vmax at 100% 100%,rgba(120,60,140,.35),transparent 70%),
     var(--bg);
+  filter:saturate(115%);
   animation:drift 40s var(--ease) infinite alternate}
-@media (prefers-color-scheme: dark){
-  .ambient{background:
-    radial-gradient(42vmax 36vmax at 6% 4%,rgba(18,170,150,.42),transparent 68%),
-    radial-gradient(36vmax 32vmax at 96% 2%,rgba(210,120,40,.30),transparent 68%),
-    radial-gradient(44vmax 40vmax at 88% 96%,rgba(90,100,240,.38),transparent 68%),
-    radial-gradient(38vmax 32vmax at 2% 98%,rgba(200,70,110,.28),transparent 68%),
-    var(--bg)}
-}
 @keyframes drift{to{transform:translate3d(3vmax,-2vmax,0) rotate(4deg) scale(1.06)}}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 
@@ -98,7 +79,7 @@ svg{flex:none}
   border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),inset 0 -1px 0 rgba(255,255,255,.08),var(--shadow);border-radius:var(--r-lg)}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
   background:linear-gradient(150deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 32%,rgba(255,255,255,0) 72%,rgba(255,255,255,.14) 100%);opacity:.7}
-@media (prefers-color-scheme: dark){.glass::before{opacity:.18}}
+.glass::before{opacity:.32}
 /* Lite glass: nested surfaces, no extra blur pass (cheap to paint) */
 .lite{background:var(--glass-lite);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),var(--shadow-sm);border-radius:var(--r-md)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--glass-strong)}}
@@ -110,6 +91,8 @@ svg{flex:none}
 .acct .sync{position:absolute;right:1px;bottom:1px;width:11px;height:11px;border-radius:50%;border:2px solid var(--glass-strong);background:transparent}
 .acct .sync.ok{background:#2fb380}.acct .sync.saving{background:#e0a43a}.acct .sync.offline{background:#8a8f98}.acct .sync.error{background:var(--danger)}
 .acct-in{flex:none}
+@media (max-width:560px){.acct-in{min-height:36px;padding:0 12px}}
+::placeholder{color:var(--faint);opacity:1}
 .auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
 .auth-card{width:100%;max-width:400px;padding:28px 24px;display:grid;gap:14px;border-radius:var(--r-lg,28px)}
 .auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;letter-spacing:-.03em}
@@ -126,7 +109,7 @@ svg{flex:none}
 .btn:active{transform:scale(.96)}
 .btn.primary{color:#fff;border-color:rgba(255,255,255,.35);
   background:linear-gradient(180deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -8px var(--tint)}
-@media (prefers-color-scheme: dark){.btn.primary{color:#06211d}}
+
 .btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
 .btn.ghost:hover{background:var(--glass-lite)}
 .btn.icon{width:44px;padding:0}
@@ -136,7 +119,7 @@ svg{flex:none}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:540;
   background:var(--glass-lite);border:1px solid var(--glass-border);transition:background .18s,color .18s}
 .chip[aria-pressed="true"]{background:var(--tint);color:#fff;border-color:transparent}
-@media (prefers-color-scheme: dark){.chip[aria-pressed="true"]{color:#06211d}}
+
 
 /* Fields */
 .field{width:100%;min-height:44px;padding:10px 14px;border-radius:var(--r-sm);border:1px solid var(--glass-border);
@@ -164,7 +147,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;
   background:linear-gradient(160deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px -4px var(--tint)}
 .meter{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 6px;text-align:right;line-height:1.15}
-.meter b{display:block;font-size:14px}
+.meter b{display:block;font-size:14px;white-space:nowrap}
 .meter span{font-size:11.5px;color:var(--muted)}
 .ray{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--tint);background:var(--tint-soft)}
 @media (max-width:560px){.brand > span:last-child,.meter .disk{display:none}.top-in{gap:8px;padding-left:8px}}
@@ -188,14 +171,14 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .tile{display:flex;flex-direction:column;padding:14px;text-decoration:none;border-radius:var(--r-lg);transition:transform .25s var(--ease),box-shadow .25s}
 .tile:hover{transform:translateY(-3px)}
 .tile:active{transform:scale(.985)}
-.art{height:96px;border-radius:var(--r-md);color:var(--tint);display:grid;place-items:center;overflow:hidden;
+.art{height:96px;border-radius:var(--r-md);color:var(--data);display:grid;place-items:center;overflow:hidden;
   background:linear-gradient(140deg,var(--tint-soft),transparent 70%),var(--glass-lite);border:1px solid var(--glass-border)}
 .art svg{width:100%;height:100%}
 .tile h3{margin-top:14px;font-size:20px;line-height:1.2}
 .tile p{margin-top:6px;flex:1;font-size:13.5px;color:var(--muted)}
 .tile .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px;font-size:12px;color:var(--muted)}
 .bar{height:5px;border-radius:9px;background:var(--hair);overflow:hidden;margin-top:12px}
-.bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--tint-hi),var(--tint))}
+.bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--data),var(--data-hi))}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--glass-lite);border:1px solid var(--glass-border)}
 .badge.late{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:transparent}
 .newboard{display:grid;gap:10px;padding:16px;border-radius:var(--r-lg);align-content:start}
@@ -277,12 +260,12 @@ details[open] summary::before{transform:rotate(90deg)}
   background:var(--glass-strong)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);rotate:2deg;scale:1.03;transition:none!important}
 .tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
   color:hsl(var(--h) 50% 32%);background:hsla(var(--h),60%,55%,.16)}
-@media (prefers-color-scheme: dark){.tag{color:hsl(var(--h) 70% 76%);background:hsla(var(--h),60%,55%,.2)}}
+.tag{color:hsl(var(--h) 70% 76%);background:hsla(var(--h),60%,55%,.2)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .p-high{background:var(--warn)} .p-critical{background:var(--danger)} .p-low{background:var(--faint)}
 .due.late{color:var(--danger);font-weight:650}
 .prog{height:4px;border-radius:4px;background:var(--hair);margin-top:9px;overflow:hidden}
-.prog i{display:block;height:100%;background:var(--tint);border-radius:inherit}
+.prog i{display:block;height:100%;background:var(--data);border-radius:inherit}
 .hidden-note{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .addcol{width:260px;flex:none;padding:12px;border-radius:var(--r-lg);display:grid;gap:8px;border:1.5px dashed var(--glass-border);background:transparent;box-shadow:none}
 .col-empty{padding:18px 6px;text-align:center;font-size:12.5px;color:var(--faint)}
@@ -306,7 +289,7 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
   background:var(--glass-lite);border:1px solid transparent;transition:background .15s}
 .day:hover{border-color:var(--glass-border)}
 .day.sel{background:var(--tint);color:#fff}
-@media (prefers-color-scheme: dark){.day.sel{color:#06211d}}
+
 .day.today:not(.sel) .dn{color:var(--tint);font-weight:800}
 .day .dots{display:flex;gap:3px;flex-wrap:wrap}
 .day .dots i{width:6px;height:6px;border-radius:50%;background:var(--tint)}
@@ -320,9 +303,9 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 .g-row:last-child{border-bottom:0}
 .g-name{padding:8px 14px;font-size:13.5px;font-weight:560;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:44px}
 .g-track{position:relative;height:44px;margin-right:14px}
-.g-bar{position:absolute;top:11px;height:22px;border-radius:999px;min-width:10px;background:linear-gradient(180deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 10px -4px var(--tint)}
+.g-bar{position:absolute;top:11px;height:22px;border-radius:999px;min-width:10px;background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(201,207,246,.34));border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px -6px rgba(4,5,18,.7)}
 .g-bar.done{opacity:.4}
-.g-bar.late{background:linear-gradient(180deg,#ff9b85,var(--danger))}
+.g-bar.late{background:linear-gradient(180deg,var(--tint-hi),var(--tint));border-color:rgba(255,160,165,.5)}
 .g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--danger);opacity:.6;border-radius:2px}
 .g-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--hair);min-width:640px}
 
@@ -407,7 +390,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 .labels button{min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600;border:1.5px solid transparent;
   color:hsl(var(--h) 50% 32%);background:hsla(var(--h),60%,55%,.12)}
 .labels button[aria-pressed="true"]{border-color:hsl(var(--h) 55% 45%);background:hsla(var(--h),60%,55%,.26)}
-@media (prefers-color-scheme: dark){.labels button{color:hsl(var(--h) 70% 78%)}}
+.labels button{color:hsl(var(--h) 70% 78%)}
 @media (max-width:640px){
   .sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-height:92dvh;border-radius:var(--r-xl) var(--r-xl) 0 0;animation:rise .35s var(--ease)}
   .sheet-top::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;border-radius:5px;background:var(--hair);transform:translateX(-50%)}
@@ -1229,7 +1212,7 @@ const GEO = { // демонстрационные координаты: Турк
 const TILE = 256;
 const tileUrl = (base, z, x, y) => base === 'sat'
   ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
-  : `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/${matchMedia('(prefers-color-scheme: dark)').matches ? 'dark_all' : 'rastertiles/voyager'}/${z}/${x}/${y}.png`;
+  : `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`;
 const ATTR = { scheme: '© OpenStreetMap · © CARTO', sat: '© Esri, Maxar, Earthstar Geographics' };
 const toPx = (lat, lng, z) => { const s = TILE * 2 ** z, r = Math.sin((lat * Math.PI) / 180); return [((lng + 180) / 360) * s, (0.5 - Math.log((1 + r) / (1 - r)) / (4 * Math.PI)) * s]; };
 const toGeo = (x, y, z) => { const s = TILE * 2 ** z; return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / s))) * 180) / Math.PI, (x / s) * 360 - 180]; };
