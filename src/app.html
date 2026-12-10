@@ -35,7 +35,7 @@
   /* кривые по Эмилю Ковальски: вход и отклик — ease-out, движение по экрану — ease-in-out, шторки — как в iOS */
   --ease-out:cubic-bezier(.23,1,.32,1); --ease-in-out:cubic-bezier(.77,0,.175,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
   /* Regime — встроенный шрифт (см. src/fonts): аналог Eurostile; системные — только запасные */
-  --font:"Regime",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  --font:"Regime","Regime Fallback",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
   --font-display:var(--font);
   --safe-b:env(safe-area-inset-bottom,0px);
 }
