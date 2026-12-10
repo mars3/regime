@@ -1,6 +1,7 @@
-// POST /functions/v1/ask — чат с Grok о проекте.
-// Браузер → эта функция → Grok (Responses API) ⇄ инструменты → поток ответа обратно в браузер (SSE).
-// Ключ XAI_API_KEY живёт только в секретах Supabase Edge Functions и в браузер не попадает.
+// POST /functions/v1/ask — чат с ИИ (DeepSeek) о проекте.
+// Браузер → эта функция → DeepSeek (Responses API) ⇄ инструменты → поток ответа обратно в браузер (SSE).
+// Ключ DEEPSEEK_API_KEY живёт только в секретах Supabase Edge Functions и в браузер не попадает.
+// Провайдер меняется без правки кода: AI_BASE_URL, AI_MODEL, AI_API_KEY — любой сервис с OpenAI Responses API.
 import OpenAI from 'openai';
 import { SYSTEM_PROMPT } from './prompt.ts';
 import { TOOLS, runTool, type Ctx } from './tools.ts';
@@ -39,7 +40,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
 
   let body;
   try { body = readBody(await req.json()); } catch (e) { return json(400, { error: 'bad_request', detail: e instanceof Error ? e.message : '' }); }
-  if (!env.XAI_API_KEY) return json(503, { error: 'not_configured' });
+  const apiKey = env.AI_API_KEY || env.DEEPSEEK_API_KEY;
+  if (!apiKey) return json(503, { error: 'not_configured' });
 
   // 2. Лимит: 20 вопросов в час, 100 в сутки (функция ai_take_slot в базе) + запись в журнал
   const rpc = (fn: string, args: unknown) => fetch(`${sbUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
@@ -52,8 +54,9 @@ export async function handle(req: Request, env: Env): Promise<Response> {
 
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' }); // YYYY-MM-DD по Казахстану
   const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today };
-  const client = new OpenAI({ apiKey: env.XAI_API_KEY, baseURL: env.XAI_BASE_URL || 'https://api.x.ai/v1' });
-  const model = env.XAI_MODEL || 'grok-4.7';
+  const client = new OpenAI({ apiKey, baseURL: env.AI_BASE_URL || 'https://api.deepseek.com' });
+  const model = env.AI_MODEL || 'deepseek-flash'; // усиленный режим: deepseek-v4-pro
+  const effort = env.AI_REASONING_EFFORT || 'none'; // none — быстрый ответ без рассуждений; low | medium | high — с рассуждениями
   const started = Date.now(), toolLog: unknown[] = [];
 
   // 3. Поток ответа: event: delta | tool | tool_result | done | error
@@ -72,7 +75,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         for (let round = 0; ; round++) {
           const last = round >= MAX_ROUNDS;
           const res = await client.responses.create(
-            { model, input, tools: TOOLS, tool_choice: last ? 'none' : 'auto', stream: true, store: false },
+            { model, input, tools: TOOLS, tool_choice: last ? 'none' : 'auto', reasoning: { effort }, stream: true, store: false },
             { signal: req.signal },
           );
           // deno-lint-ignore no-explicit-any
@@ -80,7 +83,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
           for await (const ev of res) {
             if (ev.type === 'response.output_text.delta') send('delta', { text: ev.delta });
             else if (ev.type === 'response.output_item.done' && ev.item.type === 'function_call') calls.push(ev.item);
-            else if (ev.type === 'response.failed' || ev.type === 'error') throw new Error(('response' in ev && ev.response?.error?.message) || ('message' in ev && ev.message) || 'grok_failed');
+            else if (ev.type === 'response.output_item.done' && ev.item.type === 'reasoning') input.push(ev.item); // в режиме рассуждений DeepSeek ждёт их обратно вместе с вызовами
+            else if (ev.type === 'response.failed' || ev.type === 'error') throw new Error(('response' in ev && ev.response?.error?.message) || ('message' in ev && ev.message) || 'ai_failed');
           }
           if (!calls.length || last) break;
           // 4. Цикл инструментов: выполняем все вызовы раунда и возвращаем результаты модели
@@ -98,9 +102,10 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       } catch (e) {
         status = 'error'; error = e instanceof Error ? e.message : String(e);
         console.error(JSON.stringify({ ask: logId, user: user.id, error }));
+        // Коды DeepSeek: 401 — неверный ключ, 402 — нет баланса, 429 — лимит запросов, 503 — перегрузка
         // deno-lint-ignore no-explicit-any
         const st = (e as any)?.status;
-        send('error', { error: req.signal.aborted ? 'aborted' : st === 401 ? 'bad_key' : st === 403 || st === 402 ? 'no_credits' : st === 429 ? 'grok_busy' : 'grok_failed' });
+        send('error', { error: req.signal.aborted ? 'aborted' : st === 401 ? 'bad_key' : st === 402 ? 'no_credits' : st === 429 || st === 503 ? 'ai_busy' : 'ai_failed' });
       } finally {
         await rpc('ai_finish', { p_id: logId, p_tools: toolLog, p_status: status, p_error: error, p_ms: Date.now() - started }).catch(() => {});
         try { ctrl.close(); } catch { /* уже закрыт */ }

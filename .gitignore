@@ -5,3 +5,4 @@ supabase/.branches/
 .env
 .env.*
 tests/demo.html
+!.env.example

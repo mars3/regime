@@ -780,13 +780,13 @@ const QUICK = {
 };
 const AI_ERR = {
   guest: 'ИИ отвечает только после входа: он читает доски бюро от вашего имени. Пока — что нашлось в карточках этой доски.',
-  not_configured: 'ИИ ещё не подключён: в Supabase нужно добавить секрет XAI_API_KEY. Пока — что нашлось в карточках этой доски.',
+  not_configured: 'ИИ ещё не подключён: в Supabase нужно добавить секрет DEEPSEEK_API_KEY. Пока — что нашлось в карточках этой доски.',
   rate_limited: 'Лимит вопросов: 20 в час и 100 в сутки. Попробуйте позже.',
   not_authenticated: 'Сессия истекла. Войдите заново и спросите ещё раз.',
   provider: 'Сервис не ответил. Спросите ещё раз.',
-  no_credits: 'У аккаунта xAI закончились кредиты или достигнут лимит расходов. Пополните баланс на console.x.ai.',
-  bad_key: 'xAI не принял ключ. Проверьте секрет XAI_API_KEY в Supabase.',
-  grok_busy: 'Grok перегружен. Спросите через минуту.',
+  no_credits: 'На балансе DeepSeek закончились средства. Пополните его на platform.deepseek.com.',
+  bad_key: 'DeepSeek не принял ключ. Проверьте секрет DEEPSEEK_API_KEY в Supabase.',
+  ai_busy: 'ИИ сейчас перегружен или упёрся в лимит запросов. Спросите через минуту.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
 };
 const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку' };
@@ -2204,7 +2204,7 @@ function sideHTML() {
       </div>`).join('');
   return `${tabs}<div class="side-body" data-scroll="ai">
     ${a.msgs.length ? `<div class="chat-ai" aria-live="polite">${msgs}</div>`
-      : `<p class="xs muted">${session ? 'Grok читает доски, карточки, файлы и календарь бюро. Скрытые карточки ему не передаются, менять он ничего не может.' : 'Войдите, чтобы спрашивать ИИ. Без входа ищу по карточкам этой доски.'}</p>
+      : `<p class="xs muted">${session ? 'ИИ читает доски, карточки, файлы и календарь бюро. Скрытые карточки ему не передаются, менять он ничего не может.' : 'Войдите, чтобы спрашивать ИИ. Без входа ищу по карточкам этой доски.'}</p>
     <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
   </div>
   <div class="side-foot">
@@ -2244,7 +2244,7 @@ function aiPaint(m) {
   const box = el.closest('.side-body'); if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
 }
 function aiScrollEnd() { const box = document.querySelector('#side .side-body'); if (box) box.scrollTop = box.scrollHeight; }
-/** Вопрос к Grok через Edge Function ask (ключ xAI только на сервере). Ответ приходит потоком SSE. */
+/** Вопрос к ИИ через Edge Function ask (ключ провайдера только на сервере). Ответ приходит потоком SSE. */
 async function ask(q) {
   q = String(q || '').trim().slice(0, 2000); const a = ui.ai, b = ctx?.b;
   if (!q || a.busy || !b) return;
