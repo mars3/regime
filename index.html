@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>regime</title>
-<meta name="description" content="Проектная доска бюро: доски, карточки, сроки, связи, модель и карта.">
+<meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -380,8 +380,6 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 .svg-paper{fill:var(--glass-strong);stroke:var(--text)}
 .svg-soft{fill:var(--tint-soft);stroke:var(--tint)}
 .svg-line{fill:var(--hair)}
-.svg-text{fill:var(--text);font:600 12px var(--font)}
-.svg-muted{fill:var(--muted);font:500 12px var(--font)}
 .node{cursor:pointer}
 .node circle{fill:var(--glass-strong);stroke:var(--text);stroke-width:1.2;transition:r .2s}
 .node text{fill:var(--text);font:700 11px var(--font);pointer-events:none}
@@ -391,15 +389,6 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 .node.dim{opacity:.25}
 .edge{stroke:var(--hair);stroke-width:1.2}
 .edge.on{stroke:var(--tint);stroke-width:2}
-.pin{cursor:pointer}
-.pin circle{fill:var(--tint);stroke:#fff;stroke-width:2;filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
-.pin text{fill:#fff;font:700 11px var(--font);pointer-events:none}
-.pin.none circle{fill:var(--faint)}
-.groups{display:grid;gap:12px;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-.group{padding:12px 14px;border-radius:var(--r-md)}
-.group h2{margin:0 0 6px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
-.group button{display:block;width:100%;text-align:left;min-height:38px;font-size:14px;font-weight:560;border-radius:10px;padding:4px 8px;margin:0 -8px;width:calc(100% + 16px)}
-@media (hover:hover) and (pointer:fine){.group button:hover{background:var(--glass-lite)}}
 .note{font-size:13px;color:var(--muted);margin:10px 2px 0}
 .star-list li button{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 16px;text-align:left;font-size:14px}
 .star-list li + li{border-top:1px solid var(--hair)}
@@ -458,27 +447,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 /* FAB + toast */
 .fab{position:fixed;z-index:34;right:16px;bottom:calc(20px + var(--safe-b));width:56px;height:56px;border-radius:50%;display:none}
 @media (max-width:720px){.fab{display:inline-flex}}
-.map{position:relative;height:min(64dvh,560px);overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:var(--glass-lite)}
-.map:active{cursor:grabbing}
-.map.placing{cursor:crosshair;outline:2.5px solid var(--tint);outline-offset:2px}
-.map-layer{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
-.map-tile{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none;-webkit-user-drag:none}
-.mk{position:absolute;transform:translate(-14px,-50%);display:flex;align-items:center;gap:6px;max-width:180px;padding:5px 11px 5px 7px;border-radius:999px;font-size:12px;font-weight:650;
-  background:var(--glass-strong);-webkit-backdrop-filter:blur(12px) saturate(180%);backdrop-filter:blur(12px) saturate(180%);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),var(--shadow-sm);white-space:nowrap;transition:transform .15s var(--ease)}
-@media (hover:hover) and (pointer:fine){.mk:hover{transform:translate(-14px,-50%) scale(1.05);z-index:3}}
-.mk::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--tint);box-shadow:0 0 0 3px var(--tint-soft);flex:none}
-.mk span{overflow:hidden;text-overflow:ellipsis}
-.mk.late::before{background:var(--danger)}
-.mk.done{opacity:.6}
-.mk.on{outline:2px solid var(--tint)}
-.map-zoom{position:absolute;left:10px;top:10px;display:grid;gap:6px;z-index:4}
-.map-zoom .btn{background:var(--glass-strong)}
-.map-attr{position:absolute;right:8px;bottom:6px;z-index:4;font-size:10.5px;padding:2px 8px;border-radius:999px;background:var(--glass-strong);color:var(--muted);pointer-events:none}
-.map-fail{position:absolute;z-index:4;left:62px;top:10px;max-width:min(300px,calc(100% - 70px));padding:10px 14px;font-size:12.5px;border-radius:var(--r-md);pointer-events:none}
-.map-fail[hidden]{display:none}
-.map-bases{margin-bottom:12px}
-.geo-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:var(--r-md)}
-.geo-row .small{display:flex;align-items:center;gap:6px}
 .confirm{position:fixed;z-index:111;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));padding:22px;border-radius:var(--r-xl);background:var(--glass-strong);animation:pop-in .2s var(--ease-out)}
 .confirm p{font-size:15.5px;font-weight:560;line-height:1.45}
 .confirm-act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
@@ -522,8 +490,6 @@ main[data-enter]{animation:page-in .34s var(--ease-out)}
 .confirm.out{animation:menu-out .14s var(--ease-out) forwards}
 .drag-ghost{animation:lift .18s var(--ease-out)}
 .meter .num{transform-origin:right center}
-.map-tile{opacity:0;transition:opacity .3s var(--ease-out)}
-.map-tile.ok{opacity:1}
 /* Ползунок переключателей: одна «таблетка», которая едет к выбранному пункту */
 .seg{position:relative}
 .seg-pill{position:absolute;z-index:0;border-radius:999px;background:var(--glass-strong);box-shadow:inset 0 1px 0 var(--edge),0 3px 10px -3px rgba(0,0,0,.22);pointer-events:none}
@@ -588,15 +554,9 @@ function kpi(space) {
 const myPts = (space) => Math.round(kpi(space)[S.meId]?.pts || 0);
 const SPACES = [['team', 'Бюро'], ['personal', 'Личное']];
 const VIEWS = [['kanban', 'Доска'], ['list', 'Список'], ['calendar', 'Календарь'], ['gantt', 'Гант'],
-  ['canvas', 'Холст'], ['stars', 'Созвездия'], ['volume', 'Модель'], ['site', 'Карта']];
+  ['canvas', 'Холст'], ['stars', 'Созвездия']];
 const PRIO = { low: 'низкий', normal: 'обычный', high: 'высокий', critical: 'критический' };
 const LINKS = { related: 'связана с', depends: 'зависит от', blocks: 'блокирует' };
-const PINS = {
-  board: [],
-  project: [['a', 'Секция А'], ['b', 'Секция Б'], ['yard', 'Двор'], ['entry', 'Вход'], ['canal', 'Арык']],
-  street: [['bay', 'Фасад'], ['pave', 'Мощение'], ['light', 'Свет']],
-  notes: [],
-};
 const COLUMNS = {
   board: ['Нужно сделать', 'В работе', 'Готово'],
   project: ['Бриф', 'В работе', 'Согласование', 'Выпущено'],
@@ -639,8 +599,6 @@ const ICONS = {
   gantt: '<path d="M4 5h8M7 10h10M11 15h9M5 20h7"/>',
   canvas: '<rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="13" width="8" height="8" rx="2.2"/><path d="M11 7h4a2 2 0 0 1 2 2v4"/>',
   stars: '<circle cx="5" cy="6" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6 16 5.3M6.2 7.8l4.9 8.4M17.2 6.9 13 16.2"/>',
-  volume: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
-  site: '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
@@ -866,7 +824,7 @@ const A = {
     b.cards.push({
       id, columnId: col.id, title: 'Новая карточка', body: '', assigneeId: null, start: null, due: null, done: false,
       priority: 'normal', labelIds: [], checks: [], notes: [], links: [], hidden: false, order: n,
-      x: 80 + (n % 5) * 40, y: 80 + (n % 4) * 36, pin: null, touched: Date.now(),
+      x: 80 + (n % 5) * 40, y: 80 + (n % 4) * 36, touched: Date.now(),
     });
     touch(b); return id;
   },
@@ -910,7 +868,6 @@ const ui = {
   boardId: null, f: { q: '', who: '', late: false, guest: false },
   side: 'ask', sideOpen: false, cal: null, star: null, renaming: null,
   ai: { busy: false, q: '', answer: '', error: '', sources: [], found: [] },
-  map: null, placing: null,
 };
 // Маршрут храним в памяти: во встроенных превью (sandbox/srcdoc) история и переход по якорям запрещены
 const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -965,7 +922,7 @@ function renderUnsafe() {
       document.title = `${b.title} · regime`;
     }
   }
-  putScroll($app, scroll); putFocus(focus); drawMap(); fitTitle(); motion();
+  putScroll($app, scroll); putFocus(focus); fitTitle(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
 }
 const REGIONS = { view: () => viewHTML(), side: () => sideHTML(), 'home-body': () => homeBody(), meter: () => meterHTML() };
@@ -980,7 +937,6 @@ function refresh(id) {
   const focus = grabFocus(), scroll = grabScroll(el);
   el.innerHTML = REGIONS[id]();
   putScroll(el, scroll); putFocus(focus);
-  if (id === 'view') drawMap();
   motion();
 }
 
@@ -1100,7 +1056,7 @@ function putFocus(f) {
 function grabScroll(root) { const m = {}; root.querySelectorAll('[data-scroll]').forEach((el) => { m[el.dataset.scroll] = [el.scrollLeft, el.scrollTop]; }); return m; }
 function putScroll(root, m) { root.querySelectorAll('[data-scroll]').forEach((el) => { const v = m[el.dataset.scroll]; if (v) { el.scrollLeft = v[0]; el.scrollTop = v[1]; } }); }
 function resetBoardUi(id) {
-  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.map = null; ui.placing = null;
+  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false;
   ui.ai = { busy: false, q: '', answer: '', error: '', sources: [], found: [] };
   const t = new Date(); ui.cal = { y: t.getFullYear(), m: t.getMonth(), sel: iso(t) };
 }
@@ -1240,7 +1196,7 @@ function homeBody() {
 
   <section class="sec"><div class="sec-head"><h2 class="h2">Файлы</h2><span class="muted num">${files.length}</span></div>
     ${files.length ? `<ul class="list glass">${files.map((f) =>
-      `<li><a class="row" href="${href(f.boardId, f.kind === 'ifc' ? 'volume' : 'kanban', f.cardId || '')}">
+      `<li><a class="row" href="${href(f.boardId, 'kanban', f.cardId || '')}">
         <span class="fname">${icon('file')}<span>${esc(f.name)}</span></span><span class="muted small nowrap">${esc(f.kind.toUpperCase())} · ${esc(f.size)}</span></a></li>`).join('')}</ul>`
       : `<p class="glass empty">Файлов пока нет.</p>`}</section>
 
@@ -1325,8 +1281,6 @@ function viewHTML() {
     case 'gantt': return ganttView(p);
     case 'canvas': return canvasView(p);
     case 'stars': return starsView(p);
-    case 'volume': return b.kind === 'notes' || b.kind === 'board' ? `<p class="glass empty">${b.kind === 'notes' ? 'У заметок нет модели. Связи смотрите в созвездиях.' : 'У этой доски нет модели. Точки на карте ставятся из карточки.'}</p>` : b.kind === 'street' ? streetView(p) : modelView(p);
-    case 'site': return siteMapView(p);
     default: return kanbanView(p);
   }
 }
@@ -1472,198 +1426,6 @@ function starsView({ cards }) {
         <span class="grow">${esc(c.title)}</span>${linked.has(c.id) ? `<span class="muted xs">${c.links.length} ${plural(c.links.length, 'связь', 'связи', 'связей')}</span>` : '<span class="badge">сирота</span>'}</button></li>`).join('')}</ol>`;
 }
 
-/* — Model / Site / Street — */
-function pinGroups(kind, cards) {
-  return `<div class="groups">${(PINS[kind] || []).map(([id, label]) => {
-    const list = cards.filter((c) => c.pin === id);
-    return list.length ? `<div class="group lite"><h2><span>${label}</span><span class="num">${list.length}</span></h2>${list.map((c) =>
-      `<button type="button" data-act="open-card" data-id="${c.id}">${esc(c.title)}</button>`).join('')}</div>` : '';
-  }).join('')}</div>`;
-}
-function pinMark(x, y, id, label, cards) {
-  const n = cards.filter((c) => c.pin === id).length;
-  return `<g class="pin${n ? '' : ' none'}" data-act="pin" data-id="${id}" tabindex="0" role="button" aria-label="${esc(label)}: ${n}">
-    <title>${esc(label)} · ${n}</title><circle cx="${x}" cy="${y}" r="14"/><text x="${x}" y="${y + 4}" text-anchor="middle">${n || '·'}</text></g>`;
-}
-function iso3(x, y, w, d, h) {
-  const p = (a, b, c) => `${x + (a - b) * 0.86},${y + (a + b) * 0.42 - c}`;
-  const poly = (pts, cls) => `<polygon class="${cls}" stroke-width="1.25" points="${pts.map((q) => p(...q)).join(' ')}"/>`;
-  return poly([[0, 0, h], [w, 0, h], [w, d, h], [0, d, h]], 'svg-paper') +
-    poly([[0, d, 0], [w, d, 0], [w, d, h], [0, d, h]], 'svg-paper') +
-    poly([[w, 0, 0], [w, d, 0], [w, d, h], [w, 0, h]], 'svg-line svg-ink');
-}
-function modelView({ cards }) {
-  return `<div class="figure glass"><svg viewBox="0 0 640 380" role="group" aria-label="Масса квартала">
-    <polygon class="svg-soft" points="180,300 340,300 390,270 230,270"/>
-    ${iso3(150, 250, 120, 80, 78)}${iso3(300, 230, 90, 70, 130)}
-    <text class="svg-text" x="214" y="292">двор</text>
-    ${pinMark(210, 200, 'a', 'Секция А', cards)}${pinMark(360, 150, 'b', 'Секция Б', cards)}
-    ${pinMark(330, 284, 'yard', 'Двор', cards)}${pinMark(150, 300, 'entry', 'Вход', cards)}${pinMark(430, 320, 'canal', 'Арык', cards)}
-  </svg></div><p class="note">Масса квартала, не файл IFC. Точки задаются в карточке — поле «Точка на модели».</p>${pinGroups('project', cards)}`;
-}
-function siteView({ cards }) {
-  return `<div class="figure glass"><svg viewBox="0 0 640 420" role="group" aria-label="План участка">
-    <rect x="24" y="24" width="592" height="44" rx="8" class="svg-line"/><text class="svg-text" x="38" y="51">проезд, север</text>
-    <rect x="70" y="96" width="500" height="250" rx="6" class="svg-paper" stroke-dasharray="6 4"/>
-    <rect x="110" y="130" width="160" height="90" rx="4" class="svg-paper"/><text class="svg-text" x="122" y="180">секция А</text>
-    <rect x="300" y="120" width="130" height="120" rx="4" class="svg-paper"/><text class="svg-text" x="312" y="186">секция Б</text>
-    <rect x="150" y="240" width="240" height="70" rx="6" class="svg-soft"/><text class="svg-text" x="162" y="280">двор</text>
-    <rect x="70" y="360" width="500" height="18" rx="9" class="svg-soft"/><text class="svg-text" x="80" y="374">арык</text>
-    ${pinMark(250, 160, 'a', 'Секция А', cards)}${pinMark(410, 150, 'b', 'Секция Б', cards)}${pinMark(360, 276, 'yard', 'Двор', cards)}
-    ${pinMark(96, 210, 'entry', 'Вход', cards)}${pinMark(540, 369, 'canal', 'Арык', cards)}
-  </svg></div>${pinGroups('project', cards)}`;
-}
-/* — Map (настоящая карта: схема / спутник / план) — */
-const GEO = { // демонстрационные координаты: Туркестан, у буферной зоны
-  center: [43.2925, 68.2705],
-  project: { a: [43.28985, 68.26835], b: [43.28992, 68.26945], yard: [43.28932, 68.2689], entry: [43.28962, 68.26775], canal: [43.2888, 68.269] },
-  street: { bay: [43.2956, 68.2642], pave: [43.2952, 68.2656], light: [43.2959, 68.263] },
-};
-const TILE = 256;
-const tileUrl = (base, z, x, y) => base === 'sat'
-  ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
-  : `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`;
-const ATTR = { scheme: '© OpenStreetMap · © CARTO', sat: '© Esri, Maxar, Earthstar Geographics' };
-const toPx = (lat, lng, z) => { const s = TILE * 2 ** z, r = Math.sin((lat * Math.PI) / 180); return [((lng + 180) / 360) * s, (0.5 - Math.log((1 + r) / (1 - r)) / (4 * Math.PI)) * s]; };
-const toGeo = (x, y, z) => { const s = TILE * 2 ** z; return [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / s))) * 180) / Math.PI, (x / s) * 360 - 180]; };
-const cardGeo = (b, c) => c.geo || (c.pin && GEO[b.kind] && GEO[b.kind][c.pin]) || null;
-
-function mapState(b) {
-  if (!ui.map) {
-    const pts = b.cards.map((c) => cardGeo(b, c)).filter(Boolean);
-    const avg = (i) => pts.reduce((a, p) => a + p[i], 0) / pts.length;
-    ui.map = { lat: pts.length ? avg(0) : GEO.center[0], lng: pts.length ? avg(1) : GEO.center[1], z: pts.length ? 18 : 15, base: 'scheme' };
-  }
-  return ui.map;
-}
-function siteMapView({ b, cards, locked }) {
-  const m = mapState(b), hasPlan = b.kind === 'project' || b.kind === 'street';
-  if (m.base === 'plan' && !hasPlan) m.base = 'scheme';
-  const bases = [['scheme', 'Схема'], ['sat', 'Спутник']].concat(hasPlan ? [['plan', 'План']] : []);
-  const seg = `<div class="seg map-bases" role="tablist" aria-label="Подложка">${bases.map(([k, n]) =>
-    `<button type="button" role="tab" data-act="map-base" data-id="${k}" aria-selected="${m.base === k}">${n}</button>`).join('')}</div>`;
-  if (m.base === 'plan') return seg + (b.kind === 'street' ? streetView({ cards }) : siteView({ cards }));
-  const loose = cards.filter((c) => !cardGeo(b, c)), placed = cards.length - loose.length;
-  const placing = ui.placing && b.cards.find((c) => c.id === ui.placing);
-  return `${seg}
-    ${placing ? `<div class="banner glass" style="margin:0 0 12px">${icon('site')}<span style="flex:1">Коснитесь карты, чтобы поставить «${esc(placing.title)}».</span><button class="btn sm" type="button" data-act="place-cancel">Отмена</button></div>` : ''}
-    <div class="map glass${placing ? ' placing' : ''}" id="map" role="application" aria-label="Карта: тяните, чтобы сдвинуть; колесо или два пальца — масштаб">
-      <div class="map-layer" id="map-layer"></div>
-      <div class="map-zoom">
-        <button class="btn icon sm" type="button" data-act="map-zoom" data-id="1" aria-label="Приблизить">${icon('plus', 16)}</button>
-        <button class="btn icon sm" type="button" data-act="map-zoom" data-id="-1" aria-label="Отдалить">${icon('minus', 16)}</button>
-        <button class="btn icon sm" type="button" data-act="map-fit" aria-label="Показать все карточки">${icon('site', 16)}</button>
-      </div>
-      <p class="map-attr">${ATTR[m.base]}</p>
-      <p class="map-fail glass" hidden>Подложка не загрузилась — нет сети или её блокирует окно просмотра. Метки и «План» работают.</p>
-    </div>
-    <p class="note">На карте: ${placed}.${loose.length ? ` Без места: ${loose.length}.` : ''}</p>
-    ${loose.length && !locked ? `<div class="groups"><div class="group lite"><h2><span>Без места — нажмите, затем коснитесь карты</span><span class="num">${loose.length}</span></h2>${loose.map((c) =>
-      `<button type="button" data-act="place-card" data-id="${c.id}">${esc(c.title)}</button>`).join('')}</div></div>` : ''}`;
-}
-function drawMap() {
-  const el = document.getElementById('map'); if (!el || !ctx || !ui.map) return;
-  const m = ui.map, b = ctx.b, W = el.clientWidth, H = el.clientHeight, n = 2 ** m.z, today = iso();
-  const [cx, cy] = toPx(m.lat, m.lng, m.z), x0 = cx - W / 2, y0 = cy - H / 2;
-  let html = '', tiles = 0;
-  for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x0 + W) / TILE); tx++) {
-    for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty <= Math.min(n - 1, Math.floor((y0 + H) / TILE)); ty++) {
-      tiles++;
-      html += `<img class="map-tile" alt="" draggable="false" src="${tileUrl(m.base, m.z, ((tx % n) + n) % n, ty)}" style="left:${tx * TILE - x0}px;top:${ty * TILE - y0}px">`;
-    }
-  }
-  const seen = {};
-  for (const c of ctx.cards) {
-    const g = cardGeo(b, c); if (!g) continue;
-    let [px, py] = toPx(g[0], g[1], m.z); px -= x0; py -= y0;
-    const k = `${Math.round(px / 8)}:${Math.round(py / 8)}`, i = (seen[k] = (seen[k] ?? -1) + 1);
-    if (i) { const a = i * 2.4, r = 18 + 6 * i; px += Math.cos(a) * r; py += Math.sin(a) * r; } // разводим совпадающие точки
-    if (px < -60 || px > W + 60 || py < -20 || py > H + 60) continue;
-    html += `<button type="button" class="mk${c.done ? ' done' : ''}${isLate(c, today) ? ' late' : ''}${c.id === ui.placing ? ' on' : ''}" data-act="open-card" data-id="${c.id}"
-      style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px" aria-label="${esc(c.title)}"><span>${esc(c.title)}</span></button>`;
-  }
-  const layer = el.querySelector('#map-layer');
-  layer.style.transform = ''; layer.innerHTML = html;
-  layer.querySelectorAll('.map-tile').forEach((img) => { if (img.complete && img.naturalWidth) img.classList.add('ok'); });
-  if (!el.dataset.bound) { // ошибки загрузки тайлов: показываем подсказку, если не пришло ничего
-    el.dataset.bound = '1'; let ok = 0, bad = 0;
-    el.addEventListener('load', (e) => { if (e.target.classList?.contains('map-tile')) { e.target.classList.add('ok'); ok++; el.querySelector('.map-fail').hidden = true; } }, true);
-    el.addEventListener('error', (e) => { if (e.target.classList?.contains('map-tile')) { bad++; if (!ok && bad >= Math.min(tiles, 4)) el.querySelector('.map-fail').hidden = false; } }, true);
-  }
-}
-function mapZoom(dz, clientX, clientY) {
-  const el = document.getElementById('map'), m = ui.map; if (!el || !m) return;
-  const z = Math.min(19, Math.max(3, m.z + dz)); if (z === m.z) return;
-  const r = el.getBoundingClientRect();
-  const px = (clientX ?? r.left + r.width / 2) - r.left - r.width / 2, py = (clientY ?? r.top + r.height / 2) - r.top - r.height / 2;
-  const [cx, cy] = toPx(m.lat, m.lng, m.z), f = 2 ** (z - m.z);
-  [m.lat, m.lng] = toGeo((cx + px) * f - px, (cy + py) * f - py, z); m.z = z;
-  drawMap();
-}
-function mapPointGeo(el, clientX, clientY) {
-  const m = ui.map, r = el.getBoundingClientRect(), [cx, cy] = toPx(m.lat, m.lng, m.z);
-  return toGeo(cx + clientX - r.left - r.width / 2, cy + clientY - r.top - r.height / 2, m.z).map((v) => Math.round(v * 1e6) / 1e6);
-}
-// Жесты карты: перетаскивание, щипок, колесо, касание для размещения карточки
-const mapPtrs = new Map();
-let mapPan = null, wheelLock = 0;
-const ptrDist = () => { const [a, b] = [...mapPtrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('#map');
-  if (!el || e.button > 0 || e.target.closest('.map-zoom,.mk,.map-fail')) return;
-  mapPtrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (mapPtrs.size === 1) mapPan = { el, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, s: 1, moved: false, pinch: false };
-  else if (mapPan && mapPtrs.size === 2) { mapPan.pinch = true; mapPan.d0 = ptrDist(); }
-  try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-});
-document.addEventListener('pointermove', (e) => {
-  if (!mapPan || !mapPtrs.has(e.pointerId)) return;
-  mapPtrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (mapPtrs.size >= 2) mapPan.s = ptrDist() / mapPan.d0;
-  else if (!mapPan.pinch) { mapPan.dx = e.clientX - mapPan.x0; mapPan.dy = e.clientY - mapPan.y0; }
-  if (Math.hypot(mapPan.dx, mapPan.dy) > 5 || Math.abs(mapPan.s - 1) > 0.05) mapPan.moved = true;
-  const layer = mapPan.el.querySelector('#map-layer');
-  if (layer) layer.style.transform = `translate(${mapPan.dx}px,${mapPan.dy}px) scale(${mapPan.s})`;
-});
-function mapPointerEnd(e) {
-  if (!mapPtrs.delete(e.pointerId) || !mapPan || mapPtrs.size) return;
-  const p = mapPan; mapPan = null;
-  const m = ui.map; if (!m) return;
-  if (p.moved) {
-    lastDragEnd = Date.now();
-    const [cx, cy] = toPx(m.lat, m.lng, m.z);
-    [m.lat, m.lng] = toGeo(cx - p.dx, cy - p.dy, m.z);
-    const dz = Math.round(Math.log2(p.s));
-    if (dz) m.z = Math.min(19, Math.max(3, m.z + dz));
-    drawMap();
-  } else if (e.type === 'pointerup' && ui.placing && ctx) {
-    const id = ui.placing, geo = mapPointGeo(p.el, e.clientX, e.clientY);
-    ui.placing = null; lastDragEnd = Date.now();
-    commit(() => A.updateCard(ctx.b, id, { geo }), 'view');
-    toast('Карточка на карте');
-  }
-}
-document.addEventListener('pointerup', mapPointerEnd);
-document.addEventListener('pointercancel', mapPointerEnd);
-document.addEventListener('wheel', (e) => {
-  if (!e.target.closest || !e.target.closest('#map')) return;
-  e.preventDefault();
-  const now = Date.now(); if (now - wheelLock < 140 || Math.abs(e.deltaY) < 2) return;
-  wheelLock = now; mapZoom(e.deltaY < 0 ? 1 : -1, e.clientX, e.clientY);
-}, { passive: false });
-let resizeTimer = 0;
-addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawMap, 120); });
-
-function streetView({ cards }) {
-  const blocks = [[40, 70, 70, 140], [120, 40, 54, 170], [186, 90, 90, 120], [288, 50, 60, 160], [360, 80, 100, 130], [472, 46, 80, 164]];
-  return `<div class="figure glass"><svg viewBox="0 0 640 280" role="group" aria-label="Развёртка улицы">
-    <path d="M20 210H620" class="svg-ink" stroke-width="1.5"/>
-    ${blocks.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="svg-paper"/>`).join('')}
-    <text class="svg-muted" x="40" y="250">фасады по модулю, без коробов</text>
-    ${pinMark(230, 140, 'bay', 'Фасад', cards)}${pinMark(560, 226, 'pave', 'Мощение', cards)}${pinMark(400, 62, 'light', 'Свет', cards)}
-  </svg></div>${pinGroups('street', cards)}`;
-}
-
 /* — AI & files side panel — */
 function excerpt(b, c) {
   return [`Колонка: ${b.columns.find((x) => x.id === c.columnId)?.title ?? ''}`,
@@ -1735,7 +1497,7 @@ function sheetHTML() {
   const { b, cardId } = ctx;
   const c = b.cards.find((x) => x.id === cardId && !(ui.f.guest && x.hidden));
   if (!c) return '';
-  const L = ui.f.guest, dis = L ? 'disabled' : '', pins = PINS[b.kind] || [];
+  const L = ui.f.guest, dis = L ? 'disabled' : '';
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const col = b.columns.find((x) => x.id === c.columnId);
   return `<div class="scrim" data-act="close-card" data-enter="sheet-scrim"></div>
@@ -1750,12 +1512,7 @@ function sheetHTML() {
         <label class="lbl">Начало<input class="field" type="date" id="cf-start" data-field="start" value="${c.start ?? ''}" ${dis}></label>
         <label class="lbl">Срок<input class="field" type="date" id="cf-due" data-field="due" value="${c.due ?? ''}" ${dis}></label>
         <label class="lbl">Приоритет<select class="field" id="cf-prio" data-field="priority" ${dis}>${Object.entries(PRIO).map(([k, v]) => opt(k, v, c.priority)).join('')}</select></label>
-        ${pins.length ? `<label class="lbl">Точка на модели<select class="field" id="cf-pin" data-field="pin" ${dis}>${opt('', 'не привязана', c.pin ?? '')}${pins.map(([k, v]) => opt(k, v, c.pin)).join('')}</select></label>` : ''}
       </div>
-      ${(() => { const g = cardGeo(b, c); return `<div class="geo-row lite"><span class="small" style="flex:1">${icon('site', 16)} ${c.geo ? 'Стоит на карте' : g ? 'На карте по точке модели' : 'Не на карте'}</span>
-        ${g ? `<button class="btn sm" type="button" data-act="show-on-map" data-id="${c.id}">Показать</button>` : ''}
-        ${L ? '' : `<button class="btn sm" type="button" data-act="place-card" data-id="${c.id}">${g ? 'Переставить' : 'Указать на карте'}</button>`}
-        ${!L && c.geo ? `<button class="btn ghost sm" type="button" data-act="unplace" aria-label="Убрать с карты">${icon('close', 15)}</button>` : ''}</div>`; })()}
       <div><h2 style="margin-bottom:8px">Метки</h2>
         <div class="labels">${b.labels.map((l) => `<button type="button" style="--h:${hue(l.id)}" data-act="label" data-id="${l.id}" aria-pressed="${c.labelIds.includes(l.id)}" ${dis}>${esc(l.name)}</button>`).join('') || '<span class="small muted">Меток на доске нет.</span>'}</div>
         ${L ? '' : `<form class="inline" style="margin-top:8px" data-form="add-label"><input class="field" id="cf-label" name="v" enterkeyhint="done" placeholder="Новая метка" aria-label="Новая метка" maxlength="40"><button class="btn" type="submit">Метка</button></form>`}
@@ -1840,17 +1597,9 @@ const CLICK = {
   cal: (el) => { ui.calDir = Number(el.dataset.id); const d = new Date(ui.cal.y, ui.cal.m + Number(el.dataset.id), 1); ui.cal.y = d.getFullYear(); ui.cal.m = d.getMonth(); refresh('view'); },
   'cal-day': (el) => { ui.cal.sel = el.dataset.id; refresh('view'); },
   star: (el) => { ui.star = ui.star === el.dataset.id ? null : el.dataset.id; refresh('view'); },
-  pin: (el) => { const c = ctx.cards.find((x) => x.pin === el.dataset.id); c ? openCard(c.id) : toast('К этой точке карточек не привязано'); },
-  'map-base': (el) => { ui.map.base = el.dataset.id; refresh('view'); },
-  'map-zoom': (el) => mapZoom(Number(el.dataset.id)),
-  'map-fit': () => { const base = ui.map?.base; ui.map = null; mapState(ctx.b).base = base || 'scheme'; refresh('view'); },
-  'place-card': (el) => { ui.placing = el.dataset.id; mapState(ctx.b); if (ui.map.base === 'plan') ui.map.base = 'scheme'; setView('site', ''); },
-  'place-cancel': () => { ui.placing = null; refresh('view'); },
-  'show-on-map': (el) => { const c = ctx.b.cards.find((x) => x.id === el.dataset.id), g = c && cardGeo(ctx.b, c); if (!g) return; const m = mapState(ctx.b); if (m.base === 'plan') m.base = 'scheme'; Object.assign(m, { lat: g[0], lng: g[1], z: Math.max(m.z, 18) }); setView('site', ''); },
-  unplace: () => commit(() => A.updateCard(ctx.b, ctx.cardId, { geo: null })),
   'side-tab': (el) => { ui.side = el.dataset.id; refresh('side'); },
   ask: (el) => ask(el.dataset.q),
-  file: (el) => { const f = S.files.find((x) => x.id === el.dataset.id); if (f) go(href(ctx.b.id, f.kind === 'ifc' ? 'volume' : ctx.view, f.cardId || ''), true); },
+  file: (el) => { const f = S.files.find((x) => x.id === el.dataset.id); if (f) go(href(ctx.b.id, ctx.view, f.cardId || ''), true); },
   label: (el) => { const c = curCard(), id = el.dataset.id; commit(() => A.updateCard(ctx.b, c.id, { labelIds: c.labelIds.includes(id) ? c.labelIds.filter((x) => x !== id) : [...c.labelIds, id] })); },
   'check-del': (el, e) => { e.preventDefault(); commit(() => A.removeCheck(curCard(), el.dataset.id)); },
   unlink: (el) => commit(() => A.removeLink(curCard(), el.dataset.id)),
@@ -1968,7 +1717,7 @@ document.addEventListener('keydown', (e) => {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { const s = document.getElementById(ctx ? 'f-q' : 'home-q'); if (s) { e.preventDefault(); s.focus(); } }
   else if (e.key === 'n' && ctx && !ctx.cardId) { e.preventDefault(); newCard(); }
-  else if (ctx && /^[1-8]$/.test(e.key)) setView(VIEWS[e.key - 1][0]);
+  else if (ctx && /^[1-9]$/.test(e.key) && VIEWS[e.key - 1]) setView(VIEWS[e.key - 1][0]);
 });
 
 /* ═════════════ Drag & drop (kanban + canvas) ═════════════ */

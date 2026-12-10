@@ -18,11 +18,11 @@ const fs = require('fs');
     const c = async (sel) => { if (sel.startsWith('[data-act=view]') && await f.locator('.view-now').isVisible().catch(() => false)) { try { await f.click('.view-now', { timeout: 3000 }); } catch (e) { errs.push('CLICK .view-now ' + e.message.split('\n')[0]); } sel = '.menu ' + sel; } try { await f.click(sel, { timeout: 3000 }); await p.waitForTimeout(120); } catch (e) { errs.push('CLICK ' + sel + ' ' + e.message.split('\n')[0]); } };
     await c('[data-act=space][data-id=personal]'); await c('[data-act=space][data-id=team]');
     await c('a.tile >> nth=0');
-    for (const v of ['list','calendar','gantt','canvas','stars','volume','site','kanban']) await c(`[data-act=view][data-id=${v}]`);
+    for (const v of ['list','calendar','gantt','canvas','stars','kanban']) await c(`[data-act=view][data-id=${v}]`);
     await c('[data-act=f-guest]'); for (const v of ['list','stars','kanban']) await c(`[data-act=view][data-id=${v}]`); await c('[data-act=f-guest]');
     await c('[data-act=f-late]'); await c('[data-act=view][data-id=calendar]'); await c('[data-act=f-late]');
     await c('[data-act=space][data-id=personal]'); await c('a.tile >> nth=0');
-    for (const v of ['volume','site','stars','kanban']) await c(`[data-act=view][data-id=${v}]`);
+    for (const v of ['stars','kanban']) await c(`[data-act=view][data-id=${v}]`);
     await c('[data-act=toggle-side]'); await c('[data-act=side-tab][data-id=files]');
     console.log(name, sb, errs.length ? errs : 'OK');
     }

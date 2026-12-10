@@ -3,7 +3,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const live = process.argv.includes('--live');
-const suites = ['board.js', 'sandbox.js', 'modes.js', 'map.js', 'menu.js', 'motion.js', ...(live ? ['auth.live.js', 'sandbox-auth.live.js'] : [])];
+const suites = ['board.js', 'sandbox.js', 'modes.js', 'menu.js', 'motion.js', ...(live ? ['auth.live.js', 'sandbox-auth.live.js'] : [])];
 // Тесты идут на сборке с примером бюро (tests/fixtures/demo.json), сам index.html начинается пустым
 const demo = path.join(__dirname, 'demo.html');
 const bld = spawnSync('python3', [path.join(__dirname, '..', 'build.py'), '--seed', path.join(__dirname, 'fixtures', 'demo.json'), '--out', demo], { encoding: 'utf8' });
