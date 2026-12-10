@@ -785,7 +785,7 @@ function persist() {
 function save() { rec.changedAt = Date.now(); if (!saveTimer) saveTimer = setTimeout(persist, 200); push(); }
 const flush = () => { if (saveTimer) persist(); if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; pushNow(true); } };
 addEventListener('pagehide', flush);
-addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) { pull(); chatPoll(); } });
+addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) { pull(); chatPoll(); teamLoop(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'chat-in') { chat.draft = e.target.value; fitChatInput(e.target); } });
 addEventListener('storage', (e) => { // синхронизация вкладок
   if (e.key === localKey()) { S = load(); render(); }
@@ -842,10 +842,11 @@ function setSync(v) { sync = v; const el = document.getElementById('acct'); if (
 function push() { if (!session) return; setSync('saving'); clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = 0; pushNow(); }, 800); }
 async function pushNow(keepalive) {
   if (!session) return;
+  if (!keepalive) teamSync();
   if (pushing) { await pushing.catch(() => {}); if (pushTimer) return; }
   const sent = rec.changedAt;
   pushing = sb('/rest/v1/user_state?select=updated_at', { method: 'POST', keepalive,
-    headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: { user_id: session.user.id, state: S } });
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: { user_id: session.user.id, state: personalState() } });
   try {
     const r = await pushing; rec.syncedAt = r?.[0]?.updated_at || rec.syncedAt;
     if (rec.changedAt === sent) rec.changedAt = 0; // всё отправлено
@@ -862,11 +863,16 @@ async function pull() {
     if (!row) { await pushNow(); return; }                 // первый вход: переносим текущие данные в аккаунт
     if (rec.changedAt) { await pushNow(); return; }         // здесь есть неотправленные изменения
     if (row.updated_at !== rec.syncedAt) {
-      S = dropDemo({ ...clone(SEED), ...row.state }); rec.syncedAt = row.updated_at; ensureMe(); persist(); render();
+      const keep = S.boards.filter(isTeam);
+      S = dropDemo({ ...clone(SEED), ...row.state }); rec.syncedAt = row.updated_at;
+      // общие доски живут в team_boards; из личной записи берём только старые, ещё не перенесённые
+      const legacy = S.boards.filter((b) => isTeam(b) && !team.base[b.id] && !keep.some((k) => k.id === b.id));
+      S.boards = [...S.boards.filter((b) => !isTeam(b)), ...keep, ...legacy];
+      ensureMe(); persist(); render();
     }
     setSync('ok');
   } catch (e) { setSync(e.code === 'network' ? 'offline' : 'error'); }
-  finally { loadPeople(); }
+  finally { loadPeople(); teamSync(); }
 }
 /** Все зарегистрированные пользователи видны друг другу: их можно назначать ответственными, они есть в рейтинге. */
 async function loadPeople() {
@@ -886,6 +892,105 @@ async function loadPeople() {
     if (added || S.people.length !== before) { persist(); render(); }
   } catch { /* нет сети — список обновится при следующей синхронизации */ }
 }
+
+/* ───────────── Общее бюро ───────────── */
+// Доски пространства «Бюро» общие: лежат в таблице team_boards, их видят и правят все вошедшие пользователи.
+// Локально они живут в S.boards вместе с личными; team.base — последняя версия каждой доски с сервера.
+// Свои правки отправляем с проверкой версии; если кто-то успел раньше — сливаем по карточкам, колонкам и меткам.
+const team = { base: {}, timer: 0, busy: false, again: false };
+const isTeam = (b) => b.space === 'team';
+const teamKey = () => `regime-team:${session.user.id}`;
+function teamLoad() { try { team.base = (session && JSON.parse(store.get(teamKey()))) || {}; } catch { team.base = {}; } }
+function teamStore() { try { if (session) store.set(teamKey(), JSON.stringify(team.base)); } catch { /* переполнено — версии подтянутся заново */ } }
+/** Личная запись: общие доски, уже лежащие на сервере, в неё не пишем. */
+const personalState = () => ({ ...S, boards: S.boards.filter((b) => !isTeam(b) || !team.base[b.id]) });
+/** JSON с упорядоченными ключами: jsonb на сервере переставляет ключи, а сравнивать нужно по смыслу. */
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, x[key]])) : x));
+const canArchive = (b) => !isTeam(b) || !session || !team.base[b.id] || !team.base[b.id].owner || team.base[b.id].owner === session.user.id;
+/** Трёхстороннее слияние доски: что поменяли здесь — берём отсюда, остальное — с сервера. */
+function merge3(base, mine, theirs) {
+  const out = {};
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const b = base?.[k], m = mine[k], t = theirs[k];
+    if (Array.isArray(t) && Array.isArray(m) && [...t, ...m].every((x) => x && typeof x === 'object' && 'id' in x)) {
+      const bm = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), mm = new Map(m.map((x) => [x.id, x])), res = [];
+      const changed = (x, id) => !bm.has(id) || canon(x) !== canon(bm.get(id));
+      for (const x of t) {
+        if (mm.has(x.id)) res.push(changed(mm.get(x.id), x.id) ? mm.get(x.id) : x);
+        else if (!bm.has(x.id) || changed(x, x.id)) res.push(x); // здесь удалили, но там успели поменять — оставляем
+      }
+      const tIds = new Set(t.map((x) => x.id));
+      for (const x of m) if (!tIds.has(x.id) && (!bm.has(x.id) || changed(x, x.id))) res.push(x); // новое здесь
+      out[k] = res;
+    } else out[k] = k in mine && canon(m) !== canon(b) ? m : (k in theirs ? t : m);
+  }
+  return out;
+}
+function replaceInPlace(target, src) { for (const k of Object.keys(target)) if (!(k in src)) delete target[k]; Object.assign(target, src); }
+let renderLater = false;
+/** Перерисовать после чужих правок, но не посреди ввода: дождёмся, пока человек уйдёт из поля. */
+function softRender() {
+  const a = document.activeElement;
+  if (a && a.id !== 'chat-in' && a.matches('textarea, select, input:not([type=checkbox]):not([type=radio])') && !a.closest('.search')) { renderLater = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (renderLater && !document.activeElement?.matches('textarea, select, input:not([type=checkbox]):not([type=radio])')) { renderLater = false; render(); }
+}, 0));
+const teamRow = (r) => ({ version: r.version, owner: r.owner_id, data: r.data });
+async function teamSync() {
+  if (!session) return;
+  if (team.busy) { team.again = true; return; }
+  team.busy = true; team.again = false;
+  let changed = false;
+  try {
+    const rows = await sb('/rest/v1/team_boards?select=id,version,owner_id,data&order=created_at.desc') || [];
+    const remote = new Map(rows.map((r) => [r.id, r]));
+    for (const r of rows) {
+      const local = boardById(r.id), base = team.base[r.id];
+      if (!local) { S.boards.push(clone(r.data)); team.base[r.id] = teamRow(r); changed = true; continue; }
+      if (base && base.version === r.version) { base.owner = r.owner_id; continue; }
+      const dirty = canon(local) !== canon(base ? base.data : r.data);
+      replaceInPlace(local, clone(dirty ? merge3(base?.data, local, r.data) : r.data));
+      team.base[r.id] = teamRow(r); changed = true;
+    }
+    for (const id of Object.keys(team.base)) {
+      if (remote.has(id)) continue;
+      delete team.base[id];
+      const i = S.boards.findIndex((b) => b.id === id); if (i >= 0) { S.boards.splice(i, 1); changed = true; }
+    }
+    for (const b of S.boards.filter(isTeam)) {
+      const base = team.base[b.id];
+      if (base && canon(b) === canon(base.data)) continue;
+      const sel = 'select=id,version,owner_id,data';
+      let res;
+      try {
+        res = base
+        ? await sb(`/rest/v1/team_boards?id=eq.${encodeURIComponent(b.id)}&version=eq.${base.version}&${sel}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { data: b } })
+        : await sb(`/rest/v1/team_boards?${sel}`, { method: 'POST', headers: { Prefer: 'return=representation,resolution=ignore-duplicates' }, body: { id: b.id, data: b } });
+      } catch (e) {
+        if (e.code !== 'not_owner') throw e;
+        b.archived = base.data.archived; changed = true; team.again = true; // архив меняет только автор — возвращаем как было
+        toast('Отправить доску бюро в архив или вернуть её может только автор'); continue;
+      }
+      if (res?.[0]) { team.base[b.id] = teamRow(res[0]); changed = true; }
+      else team.again = true; // кто-то сохранил раньше — заберём его версию и сольём на следующем круге
+    }
+    if (changed) { teamStore(); persist(); softRender(); }
+  } catch (e) {
+    if (e.code !== 'network') console.warn('team sync', e);
+  } finally {
+    team.busy = false;
+    if (team.again) setTimeout(teamSync, 400);
+  }
+}
+function teamLoop() {
+  clearTimeout(team.timer); team.timer = 0;
+  if (!session) return;
+  if (!document.hidden) teamSync();
+  team.timer = setTimeout(teamLoop, 6000);
+}
+if (session) teamLoad();
 
 /* ───────────── Сообщения ───────────── */
 // Личная переписка между пользователями. Сервер (таблица messages) отдаёт каждому только его диалоги.
@@ -995,20 +1100,20 @@ async function signIn(nick, password) {
   const n = normNick(nick);
   const t = await sb('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: n + NICK_DOMAIN, password } });
   const guest = clone(S);
-  setSession(t, n);
+  setSession(t, n); teamLoad();
   S = load();
   // первый вход на этом устройстве: если в аккаунте пусто, pull() перенесёт туда текущие данные
   if (!readRec(localKey())) { S = guest; rec = { changedAt: 0, syncedAt: '' }; }
   ui.auth = null; store.del('regime-guest');
   ensureMe(); persist(); render();
-  pull(); chatPoll(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
+  pull(); chatPoll(); teamLoop(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
 }
 async function signUp(nick, password) {
   await sb('/rest/v1/rpc/register', { method: 'POST', auth: false, body: { p_nick: normNick(nick), p_password: password } });
   await signIn(nick, password);
 }
 function signedOut(msg) {
-  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset();
+  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset(); clearTimeout(team.timer); team.base = {};
   S = load(); ui.auth = 'login'; go('#/', true); if (msg) toast(msg);
 }
 async function signOut() {
@@ -1465,7 +1570,7 @@ function homeBody() {
       : `<p class="glass empty">Файлов пока нет.</p>`}</section>
 
   ${arch.length ? `<details class="sec"><summary>Архив · ${arch.length}</summary><ul class="list glass" style="margin-top:8px">${arch.map((b) =>
-      `<li class="row"><span>${esc(b.title)}</span><button class="btn sm" type="button" data-act="restore-board" data-id="${b.id}">Вернуть</button></li>`).join('')}</ul></details>` : ''}
+      `<li class="row"><span>${esc(b.title)}</span>${canArchive(b) ? `<button class="btn sm" type="button" data-act="restore-board" data-id="${b.id}">Вернуть</button>` : '<span class="xs muted">вернуть может автор</span>'}</li>`).join('')}</ul></details>` : ''}
 `;
 }
 function boardTile(b, today, i = 0) {
@@ -1511,7 +1616,7 @@ function boardPage() {
         ${g ? '' : `<button class="btn primary" type="button" data-act="new-card">${icon('plus')} Карточка</button>`}
         <button class="btn" type="button" data-act="toggle-side" aria-expanded="${ui.sideOpen}">${icon('spark')} Спросить</button>
         <button class="btn icon hide-m" type="button" data-act="export" title="Скачать JSON" aria-label="Скачать доску в JSON">${icon('down')}</button>
-        ${g ? '' : `<button class="btn icon hide-m" type="button" data-act="archive-board" title="В архив" aria-label="Отправить доску в архив">${icon('archive')}</button>`}
+        ${g || !canArchive(ctx.b) ? '' : `<button class="btn icon hide-m" type="button" data-act="archive-board" title="В архив" aria-label="Отправить доску в архив">${icon('archive')}</button>`}
       </div>
     </div>
     ${g ? `<div class="banner glass">${icon('eye')} Гостевой просмотр: скрытые карточки не видны, править нельзя.</div>` : ''}
@@ -2087,7 +2192,7 @@ ui.authForm = { nick: '', err: '', busy: false };
 ui.auth = session || store.get('regime-guest') ? null : 'login';
 if (session) ensureMe();
 render();
-if (session) { pull(); chatPoll(); }
+if (session) { pull(); chatPoll(); teamLoop(); }
 </script>
 </body>
 </html>
