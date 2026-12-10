@@ -1,6 +1,6 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
-const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', 'index.html')).href;
+const URL = require('url').pathToFileURL((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html'))).href;
 const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSync(D, { recursive: true }); const nick = 'qa_' + Date.now().toString(36); const pw = 'pass-' + Math.random().toString(36).slice(2, 10);
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -48,7 +48,7 @@ const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSyn
   await q.click('[data-act=guest]'); console.log('guest boards no account data', await q.evaluate(() => !S.boards.some(x => /Переименована/.test(x.title))), 'login btn', await q.locator('#acct.acct-in').count());
   // песочница (srcdoc без same-origin)
   const s = await mk(); await s.setContent('<iframe id=f sandbox="allow-scripts" style="width:1200px;height:850px"></iframe>');
-  await s.$eval('#f', (f, h) => { f.srcdoc = h; }, fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')); await s.waitForTimeout(600);
+  await s.$eval('#f', (f, h) => { f.srcdoc = h; }, fs.readFileSync((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html')), 'utf8')); await s.waitForTimeout(600);
   const f = s.frames()[1]; await f.fill('#au-nick', nick); await f.fill('#au-pw', pw); await f.click('.auth-card [type=submit]');
   await f.waitForSelector('#acct.acct', { timeout: 20000 }).then(() => console.log('sandbox login ok')).catch(e => console.log('sandbox login FAIL', e.message.split('\n')[0]));
   console.log('ERRORS', errs); fs.writeFileSync(require('path').join(__dirname, 'shots', 'qa_nick.txt'), nick); await b.close();

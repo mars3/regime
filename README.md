@@ -48,7 +48,8 @@ regime is a project board for an architecture studio: boards, cards, deadlines, 
 |---|---|
 | `index.html` | готовое приложение (собирается из `src/`, в репозитории хранится собранная версия) |
 | `src/app.html` | исходник: разметка, стили Liquid Glass, весь JS |
-| `src/seed.json` | демо-данные бюро |
+| `src/seed.json` | начальные данные: пусто, только «Вы» |
+| `tests/fixtures/demo.json` | пример бюро для тестов (`node tests/run.js` собирает с ним `tests/demo.html`) |
 | `src/fonts/` | шрифт интерфейса (встраивается в `index.html`, работает без сети) |
 | `src/config.json` | адрес проекта Supabase и **публичный** ключ |
 | `build.py` | сборка `index.html` |

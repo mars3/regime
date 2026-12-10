@@ -1,7 +1,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 (async () => {
-  const html = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  const html = fs.readFileSync((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html')), 'utf8');
   const b = await chromium.launch();
   for (const [name, opts] of [['desktop', { viewport: { width: 1200, height: 900 } }], ['iphone', devices['iPhone 13']]]) {
     for (const sb of ['allow-scripts', 'allow-scripts allow-same-origin']) {

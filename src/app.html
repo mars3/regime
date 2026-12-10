@@ -659,12 +659,31 @@ function readRec(key) {
   return null;
 }
 let rec = { changedAt: 0, syncedAt: '' }; // когда менялось локально и какую версию сервера мы видели
+// Раньше приложение начиналось с примера бюро. Убираем его из сохранённых данных один раз,
+// ничего своего не трогая: только доски, файлы и людей с идентификаторами из старого примера.
+const DEMO = { boards: ['b-stage', 'b-street', 'b-mind'], files: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'], people: ['mars', 'aigerim', 'asel', 'nurlan', 'daniyar'] };
+let demoJustDropped = false;
+function dropDemo(st) {
+  if (st.demoDropped) return st;
+  demoJustDropped = true;
+  const out = { ...st, demoDropped: true };
+  out.boards = (st.boards || []).filter((b) => !DEMO.boards.includes(b.id));
+  out.files = (st.files || []).filter((f) => !DEMO.files.includes(f.id) && !DEMO.boards.includes(f.boardId));
+  out.people = (st.people || []).filter((x) => !DEMO.people.includes(x.id));
+  if (st.meId === 'mars') { // демо-«я» становится просто «Вы», свои карточки остаются за вами
+    out.boards = JSON.parse(JSON.stringify(out.boards).replace(/"mars"/g, `"${SEED.meId}"`)); out.meId = SEED.meId;
+  }
+  if (/ГБ из|МБ из/.test(st.disk?.team || '')) out.disk = clone(SEED.disk);
+  if (!out.people.some((x) => x.id === out.meId)) { out.meId = SEED.meId; if (!out.people.some((x) => x.id === SEED.meId)) out.people.unshift(...clone(SEED.people)); }
+  return out;
+}
 function load() {
   const p = readRec(localKey()) || (!session && readRec(OLD_KEY));
   rec = { changedAt: p?.changedAt || 0, syncedAt: p?.syncedAt || '' };
-  return p ? { ...clone(SEED), ...p.state } : clone(SEED);
+  return p ? dropDemo({ ...clone(SEED), ...p.state }) : { ...clone(SEED), demoDropped: true };
 }
 let S = load();
+if (demoJustDropped && readRec(localKey())) queueMicrotask(() => persist()); // очищенное сразу сохраняем
 let saveTimer = 0;
 function persist() {
   clearTimeout(saveTimer); saveTimer = 0;
@@ -750,7 +769,7 @@ async function pull() {
     if (!row) { await pushNow(); return; }                 // первый вход: переносим текущие данные в аккаунт
     if (rec.changedAt) { await pushNow(); return; }         // здесь есть неотправленные изменения
     if (row.updated_at !== rec.syncedAt) {
-      S = { ...clone(SEED), ...row.state }; rec.syncedAt = row.updated_at; ensureMe(); persist(); render();
+      S = dropDemo({ ...clone(SEED), ...row.state }); rec.syncedAt = row.updated_at; ensureMe(); persist(); render();
     }
     setSync('ok');
   } catch (e) { setSync(e.code === 'network' ? 'offline' : 'error'); }
@@ -860,7 +879,6 @@ const A = {
   addLink(c, to, type) { if (to && to !== c.id && !c.links.some((l) => l.to === to)) c.links.push({ to, type }); },
   removeLink(c, to) { c.links = c.links.filter((l) => l.to !== to); },
   addLabel(b, name) { name = name.trim(); if (!name) return null; const l = { id: uid('l'), name }; b.labels.push(l); return l; },
-  reset() { S = clone(SEED); },
 };
 /** Изменить данные, сохранить и перерисовать. */
 function commit(fn, region) { const r = fn(); save(); region ? refresh(region) : render(); return r; }
@@ -1137,7 +1155,7 @@ function authPage() {
 function meterHTML() {
   const sp = ctx ? ctx.b.space : S.space;
   const n = myPts(sp);
-  return `<div><b class="num" data-v="${n}" data-sp="${sp}">${fmtNum(n)}</b><span>${ballov(n)}<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
+  return `<div><b class="num" data-v="${n}" data-sp="${sp}">${fmtNum(n)}</b><span>${ballov(n)}${S.disk?.[sp] ? `<span class="disk"> · ${esc(S.disk[sp])}</span>` : ''}</span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
 }
 function missingPage() {
   return `<main id="main" tabindex="-1" class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
@@ -1153,7 +1171,7 @@ function rankHTML(people) {
   const top = Math.max(1, rows[0]?.r.pts || 0);
   return `<ol class="rank glass">${rows.map(({ p, r }, i) => `<li class="${p.id === S.meId ? 'me' : ''}">
       <span class="place num">${i + 1}</span>${avatar(p)}
-      <span class="who-k"><b>${esc(p.name)}${p.id === S.meId ? ' <span class="xs muted">· вы</span>' : ''}</b>
+      <span class="who-k"><b>${esc(p.name)}${p.id === S.meId && p.name !== 'Вы' ? ' <span class="xs muted">· вы</span>' : ''}</b>
         <span class="xs muted one"${r.cards ? '' : ` title="${esc(p.title)}"`}>${r.cards ? `закрыто ${r.cards} · ${r.late ? `опозданий ${r.late}` : 'в срок'}` : esc(p.title)}</span>
         <span class="kbar"><i data-bar="r:${esc(p.id)}" style="width:${Math.round(r.pts / top * 100)}%"></i></span></span>
       <b class="pts num">${fmtNum(r.pts)}<span class="xs muted"> ${ballov(r.pts)}</span></b></li>`).join('')}</ol>
@@ -1207,8 +1225,7 @@ function homeBody() {
 
   ${arch.length ? `<details class="sec"><summary>Архив · ${arch.length}</summary><ul class="list glass" style="margin-top:8px">${arch.map((b) =>
       `<li class="row"><span>${esc(b.title)}</span><button class="btn sm" type="button" data-act="restore-board" data-id="${b.id}">Вернуть</button></li>`).join('')}</ul></details>` : ''}
-
-  <p class="sec"><button class="linkbtn" type="button" data-act="reset-demo">Вернуть пример бюро</button></p>`;
+`;
 }
 function boardTile(b, today, i = 0) {
   const vis = b.cards.filter((c) => !c.hidden);
@@ -1774,7 +1791,6 @@ const CLICK = {
   account: async () => { if (ui.menu) { ui.menu = false; render(); } if (await confirmBox(`Вы вошли как @${session.nick}. ${SYNC_TXT[sync] ? 'Статус: ' + SYNC_TXT[sync] + '. ' : ''}Выйти из аккаунта?`, 'Выйти')) signOut(); },
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
-  'reset-demo': async () => { if (await confirmBox('Вернуть пример бюро? Все изменения будут заменены демо-данными.')) { commit(() => { A.reset(); ensureMe(); }); toast('Пример бюро восстановлен'); } },
   view: (el) => { ui.menu = false; setView(el.dataset.id); },
   menu: (el) => { ui.menuFrom = el.classList.contains('view-now') ? '.view-now' : '.brand'; ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
   'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },

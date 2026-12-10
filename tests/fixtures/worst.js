@@ -1,4 +1,4 @@
-// Худшие реалистичные данные для regime: та же форма, что у SEED, подаётся через localStorage (как настоящие данные).
+// Худшие реалистичные данные для regime (на основе tests/fixtures/demo.json): та же форма, что у SEED, подаётся через localStorage (как настоящие данные).
 // Состояния: demo (как есть), worst, empty, one, huge (1000 карточек). Используется tests/worst.html и tests/break.js.
 (function (root) {
   const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -57,6 +57,6 @@
     return s;
   }
   const KINDS = { worst, empty, one, huge };
-  const api = { KINDS: ['demo', 'worst', 'empty', 'one', 'huge'], build: (seed, kind) => (KINDS[kind] ? KINDS[kind](seed) : clone(seed)) };
+  const api = { KINDS: ['demo', 'worst', 'empty', 'one', 'huge'], build: (seed, kind) => ({ ...(KINDS[kind] ? KINDS[kind](seed) : clone(seed)), demoDropped: true }) };
   if (typeof module !== 'undefined') module.exports = api; else root.regimeFixture = api;
 })(this);

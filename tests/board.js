@@ -1,5 +1,5 @@
 const { chromium, devices } = require('playwright');
-const URL = require('url').pathToFileURL(require('path').join(__dirname, '..', 'index.html')).href;
+const URL = require('url').pathToFileURL((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html'))).href;
 const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSync(D, { recursive: true });
 (async () => {
   const browser = await chromium.launch();

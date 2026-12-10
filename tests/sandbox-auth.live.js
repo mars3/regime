@@ -2,7 +2,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 (async () => { const b = await chromium.launch(); const s = await b.newPage(); const errs = [];
   s.on('pageerror', e => errs.push(e.message));
   await s.setContent('<iframe id=f sandbox="allow-scripts" style="width:1200px;height:850px"></iframe>');
-  await s.$eval('#f', (f, h) => { f.srcdoc = h; }, fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')); await s.waitForTimeout(600);
+  await s.$eval('#f', (f, h) => { f.srcdoc = h; }, fs.readFileSync((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html')), 'utf8')); await s.waitForTimeout(600);
   const f = s.frames()[1];
   await f.fill('#au-nick', 'ab'); await f.fill('#au-pw', 'x'); await f.press('#au-pw', 'Enter'); await s.waitForTimeout(300);
   console.log('enter validation', await f.locator('.auth-err').textContent().catch(() => '-'));

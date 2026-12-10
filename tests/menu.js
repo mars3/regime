@@ -1,7 +1,7 @@
 // Меню по иконке приложения: открывается вертикальным списком, переключает вид, закрывается Esc и тапом мимо.
 const { chromium, devices } = require('playwright');
 const path = require('path');
-const URL = 'file://' + path.join(__dirname, '..', 'index.html');
+const URL = 'file://' + (process.env.APP_HTML || path.join(__dirname, '..', 'index.html'));
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const ok = (cond, msg) => console.log(cond ? 'ok  ' : 'FAIL', msg);

@@ -35,15 +35,13 @@ function apply() {
   seg(document.getElementById('width'), WIDTHS, 'w');
   frame.style.width = state.w ? state.w + 'px' : '100%';
   localStorage.setItem('regime-guest', '1');
-  if (state.data === 'demo') { const mine = localStorage.getItem(BACKUP); mine ? localStorage.setItem('regime-v1', mine) : localStorage.removeItem('regime-v1'); }
-  else localStorage.setItem('regime-v1', JSON.stringify({ state: regimeFixture.build(seed, state.data), changedAt: Date.now() }));
+  localStorage.setItem('regime-v1', JSON.stringify({ state: regimeFixture.build(seed, state.data), changedAt: Date.now() }));
   frame.src = appUrl + '#/' + (frame.dataset.hash || '');
 }
-// Свои гостевые данные не теряем: копия до первой подмены, «Демо» их возвращает
+// Свои гостевые данные не теряем: копия до первой подмены (вернуть: скопировать regime-v1:before-worst в regime-v1)
 const BACKUP = 'regime-v1:before-worst';
 if (!localStorage.getItem(BACKUP) && localStorage.getItem('regime-v1')) localStorage.setItem(BACKUP, localStorage.getItem('regime-v1'));
-// SEED живёт внутри приложения: берём его из окна (тот же источник), затем подаём выбранные данные
-frame.onload = () => { if (seed) return; seed = frame.contentWindow.eval('JSON.parse(JSON.stringify(SEED))'); apply(); };
-frame.src = appUrl;
+// Пример бюро лежит в tests/fixtures/demo.json; на нём строятся все варианты
+fetch('fixtures/demo.json').then((r) => r.json()).then((d) => { seed = d; apply(); });
 </script>
 </body></html>

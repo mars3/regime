@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Собирает index.html из src/app.html: подставляет демо-данные и настройки Supabase.
+"""Собирает index.html из src/app.html: подставляет начальные данные (пустые) и настройки Supabase.
 
 Настройки берутся из src/config.json; переменные окружения SUPABASE_URL и
 SUPABASE_PUBLISHABLE_KEY их переопределяют (например, для своего проекта).
 Сюда кладётся только публичный (publishable) ключ — никогда не service_role/secret.
 """
-import base64, json, os, pathlib, re, sys
+import argparse, base64, json, os, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent
+ap = argparse.ArgumentParser()
+ap.add_argument('--seed', default=str(root / 'src/seed.json'), help='начальные данные (тесты берут tests/fixtures/demo.json)')
+ap.add_argument('--out', default=str(root / 'index.html'))
+args = ap.parse_args()
 cfg = json.loads((root / 'src/config.json').read_text(encoding='utf-8'))
 url = os.environ.get('SUPABASE_URL', cfg['supabaseUrl']).rstrip('/')
 key = os.environ.get('SUPABASE_PUBLISHABLE_KEY', cfg['publishableKey'])
 if key.startswith('sb_secret_') or 'service_role' in key:
     sys.exit('Это секретный ключ. В приложение можно класть только publishable-ключ.')
 
-seed = json.dumps(json.loads((root / 'src/seed.json').read_text(encoding='utf-8')),
+seed = json.dumps(json.loads(pathlib.Path(args.seed).read_text(encoding='utf-8')),
                   ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 # Шрифты встраиваем прямо в страницу (data: URI): работают офлайн, в песочницах и без доступа к CDN
 fonts_dir = root / 'src/fonts'
@@ -28,5 +32,5 @@ html = (root / 'src/app.html').read_text(encoding='utf-8')
 for mark, value in (('/*FONTS*/', fonts_css), ('/*SEED*/null', seed), ("/*SB_URL*/''", json.dumps(url)), ("/*SB_KEY*/''", json.dumps(key))):
     assert html.count(mark) == 1, mark
     html = html.replace(mark, value)
-(root / 'index.html').write_text(html, encoding='utf-8')
-print('index.html собран:', url)
+pathlib.Path(args.out).write_text(html, encoding='utf-8')
+print(pathlib.Path(args.out).name, 'собран:', url)

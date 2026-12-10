@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
-  const html = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  const html = fs.readFileSync((process.env.APP_HTML || require('path').join(__dirname, '..', 'index.html')), 'utf8');
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1200, height: 900 } });
   const errs = [];
   p.on('console', m => (m.type() === 'error' || m.type() === 'warning') && errs.push(m.type()+' '+m.text().slice(0, 200)));

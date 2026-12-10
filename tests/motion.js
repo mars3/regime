@@ -1,7 +1,7 @@
 // Анимации: вход играет один раз (перерисовка не перезапускает шторку), выход доигрывает, таблетка переключателя едет.
 const { chromium } = require('playwright');
 const path = require('path');
-const URL = 'file://' + path.join(__dirname, '..', 'index.html');
+const URL = 'file://' + (process.env.APP_HTML || path.join(__dirname, '..', 'index.html'));
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const ok = (cond, msg) => console.log(cond ? 'ok  ' : 'FAIL', msg);
