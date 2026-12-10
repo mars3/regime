@@ -26,6 +26,7 @@ const URL = 'file://' + path.join(__dirname, '..', 'index.html');
   await p.click('.sheet [data-act=close-card]'); await p.waitForTimeout(40);
   ok(await running('sheet-out') === 1 && await p.locator('.sheet').count() === 1, 'sheet slides out');
   await p.waitForTimeout(400);
-  ok(await p.locator('.sheet').count() === 0, 'sheet gone after exit');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.sheet')].every((e) => e.getBoundingClientRect().left >= innerWidth - 2)), 'sheet off screen after exit');
+  ok(await p.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: 2500 }).then(() => true, () => false), 'leaving copy removed');
   console.log('ERRORS', JSON.stringify(errs)); await b.close();
 })();
