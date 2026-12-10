@@ -259,6 +259,7 @@ details[open] summary::before{transform:rotate(90deg)}
   .layout{grid-template-columns:minmax(0,1fr)}
   .side{position:fixed;z-index:45;left:10px;right:10px;bottom:calc(10px + var(--safe-b));top:auto;max-height:78dvh;display:none;border-radius:var(--r-xl);background:var(--glass-strong)}
   .side.open{display:flex;animation:sheet-up .45s var(--ease-drawer)}
+  .side.open.out{animation:sheet-down .26s var(--ease-out) forwards}
   .side-close{display:inline-flex;margin-left:auto}
 }
 @media (max-width:720px){
@@ -891,6 +892,7 @@ function report(err) {
 addEventListener('error', (e) => report(e.error || e));
 addEventListener('unhandledrejection', (e) => report(e.reason || e));
 function renderUnsafe() {
+  motionBefore();
   const focus = grabFocus(), scroll = grabScroll($app);
   const r = route();
   if (ui.auth) { ctx = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
@@ -911,6 +913,7 @@ function renderUnsafe() {
 const REGIONS = { view: () => viewHTML(), side: () => sideHTML(), 'home-body': () => homeBody(), meter: () => meterHTML() };
 function refresh(id) {
   const el = document.getElementById(id); if (!el) return render();
+  motionBefore();
   const focus = grabFocus(), scroll = grabScroll(el);
   el.innerHTML = REGIONS[id]();
   putScroll(el, scroll); putFocus(focus);
@@ -925,7 +928,34 @@ function refresh(id) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE_OUT = 'cubic-bezier(.23,1,.32,1)';
 let seenEnter = new Set();
-const segPos = new Map(), barVal = new Map(), ptsWas = new Map();
+const segPos = new Map(), barVal = new Map(), ptsShown = new Map(), ptsTarget = new Map(), ghosts = new Map();
+let ptsRaf = 0;
+const segKey = (sg) => sg.getAttribute('aria-label') || sg.className.replace(/\s*pilled\b/, '');
+/** Текущие — с учётом идущей анимации — opacity, translate и scale. */
+function liveStyle(el) {
+  const cs = getComputedStyle(el);
+  return { opacity: cs.opacity, translate: cs.translate === 'none' ? '0px 0px' : cs.translate, scale: cs.scale === 'none' ? '1' : cs.scale };
+}
+/** Перед перерисовкой: запомнить, где сейчас едущая таблетка и растущие полоски, — новая анимация пойдёт оттуда, а не от прошлой цели. */
+function motionBefore() {
+  document.querySelectorAll('.seg-pill').forEach((pill) => {
+    if (!pill.getAnimations().length) return;
+    const cs = getComputedStyle(pill); segPos.set(segKey(pill.parentElement), { x: parseFloat(cs.left), w: parseFloat(cs.width) });
+  });
+  document.querySelectorAll('[data-bar]').forEach((el) => {
+    if (!el.getAnimations().length) return;
+    const pw = el.parentElement.getBoundingClientRect().width; if (pw) barVal.set(el.dataset.bar, (el.getBoundingClientRect().width / pw) * 100);
+  });
+}
+/** Вход, который прервал выход: элемент стартует с того места, где сейчас уходящая копия, и разворачивается оттуда. */
+function adopt(el, key) {
+  const g = ghosts.get(key); if (!g?.isConnected) return false;
+  const cs = getComputedStyle(el), dur = parseFloat(cs.animationDuration) * 1000 || 300, easing = cs.animationTimingFunction || EASE_OUT;
+  const from = liveStyle(g); clearTimeout(g.dropTimer); g.remove(); ghosts.delete(key);
+  el.getAnimations().forEach((a) => { if (a.animationName) a.cancel(); });
+  el.animate([from, { opacity: 1, translate: '0px 0px', scale: 1 }], { duration: dur, easing });
+  return true;
+}
 function motion() {
   const now = new Set(), fresh = [];
   document.querySelectorAll('[data-enter]').forEach((el) => {
@@ -933,6 +963,7 @@ function motion() {
     if (seenEnter.has(k)) el.classList.add('seen'); else fresh.push(el);
   });
   fresh.forEach((el) => { if (!el.hasAttribute('data-stagger') && el.parentElement?.closest('[data-enter]:not(.seen)')) el.classList.add('seen'); });
+  fresh.forEach((el) => { if (ghosts.has(el.dataset.enter) && !calm.matches) adopt(el, el.dataset.enter); });
   seenEnter = now;
   // Переключатели: таблетка едет от прошлого пункта к новому
   document.querySelectorAll('.seg').forEach((sg) => {
@@ -941,11 +972,11 @@ function motion() {
     if (!on || !on.offsetWidth) { pill?.remove(); sg.classList.remove('pilled'); return; }
     if (!pill) { pill = document.createElement('span'); pill.className = 'seg-pill'; pill.setAttribute('aria-hidden', 'true'); sg.prepend(pill); }
     sg.classList.add('pilled');
-    const key = sg.getAttribute('aria-label') || sg.className.replace(/\s*pilled\b/, '');
+    const key = segKey(sg);
     const to = { x: on.offsetLeft, w: on.offsetWidth };
     Object.assign(pill.style, { left: `${to.x}px`, top: `${on.offsetTop}px`, width: `${to.w}px`, height: `${on.offsetHeight}px` });
     const from = segPos.get(key); segPos.set(key, to);
-    if (from && !calm.matches && (from.x !== to.x || from.w !== to.w)) {
+    if (from && !calm.matches && (Math.abs(from.x - to.x) > 0.5 || Math.abs(from.w - to.w) > 0.5)) {
       pill.animate([{ left: `${from.x}px`, width: `${from.w}px` }, { left: `${to.x}px`, width: `${to.w}px` }], { duration: 320, easing: EASE_OUT });
     }
   });
@@ -955,16 +986,21 @@ function motion() {
     barVal.set(k, v);
     if (was != null && Math.abs(was - v) > 0.1 && !calm.matches) el.animate([{ width: `${was}%` }, { width: `${v}%` }], { duration: 600, easing: EASE_OUT });
   });
-  // Баллы: счётчик докручивается, при росте — короткий «пульс»
+  // Баллы: счётчик докручивается от числа, которое сейчас на экране; при росте цели — короткий «пульс»
   const num = document.querySelector('#meter .num');
   if (num) {
-    const sp = num.dataset.sp, v = Number(num.dataset.v), was = ptsWas.get(sp);
-    ptsWas.set(sp, v);
-    if (was != null && was !== v && !calm.matches) {
+    const sp = num.dataset.sp, v = Number(num.dataset.v), from = ptsShown.get(sp), aim = ptsTarget.get(sp);
+    cancelAnimationFrame(ptsRaf); ptsTarget.set(sp, v);
+    if (from == null || calm.matches || Math.round(from) === v) ptsShown.set(sp, v);
+    else {
       const t0 = performance.now(), d = 650;
-      const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - (1 - k) ** 3; num.textContent = fmtNum(Math.round(was + (v - was) * e)); if (k < 1) requestAnimationFrame(step); };
-      num.textContent = fmtNum(was); requestAnimationFrame(step);
-      if (v > was) num.animate([{ scale: 1 }, { scale: 1.16, color: 'var(--data-hi)' }, { scale: 1 }], { duration: 480, easing: EASE_OUT });
+      num.textContent = fmtNum(Math.round(from));
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / d), cur = from + (v - from) * (1 - (1 - k) ** 3);
+        ptsShown.set(sp, cur); num.textContent = fmtNum(Math.round(cur)); if (k < 1) ptsRaf = requestAnimationFrame(step);
+      };
+      ptsRaf = requestAnimationFrame(step);
+      if (aim != null && v > aim) num.animate([{ scale: 1 }, { scale: 1.16, color: 'var(--data-hi)' }, { scale: 1 }], { duration: 480, easing: EASE_OUT });
     }
   }
 }
@@ -973,14 +1009,19 @@ function motion() {
 function leave(sel, ms) {
   if (calm.matches) return;
   document.querySelectorAll(sel).forEach((el) => {
-    const r = el.getBoundingClientRect(), fixed = getComputedStyle(el).position === 'fixed';
+    const r = el.getBoundingClientRect(), fixed = getComputedStyle(el).position === 'fixed', key = el.dataset.enter || el.id, live = liveStyle(el);
     const g = el.cloneNode(true);
     [g, ...g.querySelectorAll('[id],[data-enter],[data-act]')].forEach((x) => { x.removeAttribute('id'); x.removeAttribute('data-enter'); x.removeAttribute('data-act'); });
     g.classList.remove('seen'); g.classList.add('out'); g.inert = true; g.setAttribute('aria-hidden', 'true');
+    Object.assign(g.style, live); // выход идёт оттуда, где элемент сейчас, а не из «полностью открыт»
     if (!fixed) Object.assign(g.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '60' });
     const sc = el.querySelector('[data-scroll]'); document.body.append(g);
     if (sc) { const gs = g.querySelector('[data-scroll]'); if (gs) gs.scrollTop = sc.scrollTop; }
-    setTimeout(() => g.remove(), ms);
+    if (key) { const old = ghosts.get(key); if (old) { clearTimeout(old.dropTimer); old.remove(); } ghosts.set(key, g); }
+    const drop = () => { clearTimeout(g.dropTimer); g.remove(); if (ghosts.get(key) === g) ghosts.delete(key); };
+    // убираем копию, когда доиграет её анимация (а не по часам: при замедлении в DevTools она бы обрывалась); таймер — страховка
+    Promise.all(g.getAnimations().map((a) => a.finished)).then(drop, () => {});
+    g.dropTimer = setTimeout(drop, ms + 2000);
   });
 }
 function grabFocus() {
@@ -1004,11 +1045,17 @@ let toastTimer = 0;
 /** Своё окно подтверждения: window.confirm блокируется во встроенных превью. */
 let confirmDone = null;
 function confirmBox(msg, ok = 'Да') {
+  const from = document.activeElement;
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.innerHTML = `<div class="scrim" style="z-index:110"></div><div class="confirm glass" role="alertdialog" aria-modal="true" aria-label="Подтверждение">
       <p>${esc(msg)}</p><div class="confirm-act"><button class="btn" type="button" data-c="0">Отмена</button><button class="btn primary" type="button" data-c="1">${esc(ok)}</button></div></div>`;
-    confirmDone = (v) => { confirmDone = null; resolve(v); if (calm.matches) return box.remove(); box.querySelectorAll('.scrim, .confirm').forEach((x) => x.classList.add('out')); setTimeout(() => box.remove(), 150); };
+    confirmDone = (v) => {
+      confirmDone = null; resolve(v); if (from?.isConnected) from.focus({ preventScroll: true });
+      if (calm.matches) return box.remove();
+      box.querySelectorAll('.scrim, .confirm').forEach((x) => { Object.assign(x.style, liveStyle(x)); x.classList.add('out'); });
+      setTimeout(() => box.remove(), 150);
+    };
     box.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-c]'); if (b) confirmDone(b.dataset.c === '1'); else if (e.target.classList.contains('scrim')) confirmDone(false); });
     document.body.append(box);
     box.querySelector('[data-c="1"]').focus();
@@ -1703,7 +1750,7 @@ const CLICK = {
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
   'reset-demo': async () => { if (await confirmBox('Вернуть пример бюро? Все изменения будут заменены демо-данными.')) { commit(() => { A.reset(); ensureMe(); }); toast('Пример бюро восстановлен'); } },
   view: (el) => { ui.menu = false; setView(el.dataset.id); },
-  menu: () => { ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
+  menu: (el) => { ui.menuFrom = el.classList.contains('view-now') ? '.view-now' : '.brand'; ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
   'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },
   'menu-home': () => { ui.menu = false; go('#/'); },
   'open-card': (el) => openCard(el.dataset.id),
@@ -1712,7 +1759,10 @@ const CLICK = {
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
   'toggle-side': () => {
     if (matchMedia('(min-width: 981px)').matches) { ui.side = 'ask'; refresh('side'); document.getElementById('ai-q')?.focus(); return; }
-    ui.sideOpen = !ui.sideOpen; document.getElementById('side')?.classList.toggle('open', ui.sideOpen); },
+    const side = document.getElementById('side');
+    if (ui.sideOpen && side) leave('#side', 280);
+    ui.sideOpen = !ui.sideOpen; side?.classList.toggle('open', ui.sideOpen);
+    if (ui.sideOpen && side) adopt(side, 'side'); },
   'archive-board': async () => { if (await confirmBox(`Отправить «${ctx.b.title}» в архив? Вернуть можно со списка досок.`)) { commit(() => A.archiveBoard(ctx.b, true)); go('#/'); toast('Доска в архиве'); } },
   'f-late': () => { ui.f.late = !ui.f.late; render(); },
   'f-guest': () => { ui.f.guest = !ui.f.guest; render(); },
@@ -1822,9 +1872,9 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
-    if (ui.menu) { CLICK['menu-close'](); return; }
-    if (ctx?.cardId) { CLICK['close-card'](); return; }
-    if (ui.sideOpen) { CLICK['toggle-side'](); return; }
+    if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
+    if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
+    if (ui.sideOpen) { CLICK['toggle-side'](); document.querySelector('[data-act=toggle-side]')?.focus(); return; }
   }
   if ((e.key === 'Enter' || e.key === ' ') && !typing && t.matches('[role=button][data-act]')) { e.preventDefault(); t.click(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
