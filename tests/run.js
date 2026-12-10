@@ -3,7 +3,7 @@
 const { spawnSync } = require('child_process');
 const path = require('path');
 const live = process.argv.includes('--live');
-const suites = ['board.js', 'sandbox.js', 'modes.js', 'map.js', ...(live ? ['auth.live.js', 'sandbox-auth.live.js'] : [])];
+const suites = ['board.js', 'sandbox.js', 'modes.js', 'map.js', 'menu.js', ...(live ? ['auth.live.js', 'sandbox-auth.live.js'] : [])];
 let failed = 0;
 for (const s of suites) {
   const r = spawnSync(process.execPath, [path.join(__dirname, s)], { encoding: 'utf8', timeout: 240000 });

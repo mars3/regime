@@ -42,7 +42,7 @@ const D = require('path').join(__dirname, 'shots') + '/'; require('fs').mkdirSyn
   // mobile
   const mc = await b.newContext({ ...devices['iPhone 13'] }); await mc.route(/cartocdn|arcgis/, r => r.fulfill({ path: require('path').join(__dirname, 'fixtures', 'tile.png'), contentType: 'image/png' })); await mc.addInitScript(() => localStorage.setItem('regime-guest', '1')); const m = await mc.newPage(); m.on('pageerror', e => errs.push('m ' + e.message));
   await m.goto(URL + '#/b/b-stage?v=kanban'); await m.waitForTimeout(300);
-  await m.tap('[data-act=view][data-id=site]'); await m.waitForTimeout(1500);
+  await m.tap('.view-now'); await m.tap('.menu [data-act=view][data-id=site]'); await m.waitForTimeout(1500);
   console.log('mobile map', await m.locator('#map').count(), 'markers', await m.locator('.mk').count());
   await m.screenshot({ path: D + 'map-mobile.png' });
   const dkc = await b.newContext({ viewport: { width: 1300, height: 900 }, colorScheme: 'dark' }); await dkc.addInitScript(() => localStorage.setItem('regime-guest', '1')); const dk = await dkc.newPage();

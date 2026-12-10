@@ -15,7 +15,7 @@ const fs = require('fs');
     await p.frames()[1].click('[data-act=guest]'); await p.waitForTimeout(200);
     const f = p.frames()[1];
     f.on && 0;
-    const c = async (sel) => { try { await f.click(sel, { timeout: 3000 }); await p.waitForTimeout(120); } catch (e) { errs.push('CLICK ' + sel + ' ' + e.message.split('\n')[0]); } };
+    const c = async (sel) => { if (sel.startsWith('[data-act=view]') && await f.locator('.view-now').isVisible().catch(() => false)) { try { await f.click('.view-now', { timeout: 3000 }); } catch (e) { errs.push('CLICK .view-now ' + e.message.split('\n')[0]); } sel = '.menu ' + sel; } try { await f.click(sel, { timeout: 3000 }); await p.waitForTimeout(120); } catch (e) { errs.push('CLICK ' + sel + ' ' + e.message.split('\n')[0]); } };
     await c('[data-act=space][data-id=personal]'); await c('[data-act=space][data-id=team]');
     await c('a.tile >> nth=0');
     for (const v of ['list','calendar','gantt','canvas','stars','volume','site','kanban']) await c(`[data-act=view][data-id=${v}]`);

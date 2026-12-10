@@ -146,6 +146,19 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 /* ───────────── Top bar ───────────── */
 .top{position:sticky;top:0;z-index:30;padding:10px 12px 0}
 .top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 14px;border-radius:999px}
+.menu-scrim{position:fixed;inset:0;z-index:1}
+body:has(.menu) .fab{display:none}
+.menu{position:absolute;z-index:2;left:12px;top:calc(100% + 8px);width:min(290px,calc(100vw - 24px));max-height:calc(100dvh - 110px);overflow:auto;
+  padding:8px;display:grid;gap:2px;border-radius:var(--r-lg);background:linear-gradient(160deg,rgba(74,62,110,.94),rgba(38,44,84,.95));box-shadow:0 24px 60px rgba(4,6,20,.55),inset 0 1px 0 rgba(255,255,255,.14);transform-origin:top left;animation:drop .22s var(--ease)}
+.mi{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border-radius:15px;font-size:15px;text-align:left;transition:background .15s}
+.mi:hover,.mi:focus-visible{background:var(--glass-lite)}
+.mi svg{color:var(--muted)}
+.mi[aria-current="true"]{background:var(--glass-lite);box-shadow:inset 0 1px 0 var(--edge);font-weight:700}
+.mi[aria-current="true"] svg{color:var(--tint)}
+.mh{padding:12px 12px 4px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu hr{border:0;border-top:1px solid var(--hair);margin:6px 6px}
+@keyframes drop{from{opacity:0;transform:scale(.96) translateY(-6px)}}
+.view-now{display:none;gap:6px}
 .brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:-.02em}
 .brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;
   background:linear-gradient(160deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px -4px var(--tint)}
@@ -235,13 +248,8 @@ details[open] summary::before{transform:rotate(90deg)}
 }
 @media (max-width:720px){
   .toolbar{top:66px;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--glass-strong)} /* иначе fixed-док привязался бы к панели */
-  .toolbar .views{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--safe-b));max-width:calc(100vw - 20px);
-    padding:6px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
-    border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--edge),var(--shadow)}
-  .views{width:calc(100vw - 20px);justify-content:space-between}
-  .views button{flex-direction:column;gap:2px;min-height:52px;min-width:40px;padding:4px 6px;font-size:10.5px}
-  .views svg{width:22px;height:22px}
-  .views button:not([aria-selected="true"]) .vl{display:none} /* подпись только у активного вида */
+  .toolbar .views{display:none} /* на телефоне виды — в меню под иконкой приложения */
+  .view-now{display:inline-flex}
   .toolbar .search{flex-basis:100%}
   .toolbar select.field{flex:1;min-width:0}
   .toolbar .chip{padding:0 11px}
@@ -410,7 +418,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
 }
 
 /* FAB + toast */
-.fab{position:fixed;z-index:34;right:16px;bottom:calc(88px + var(--safe-b));width:56px;height:56px;border-radius:50%;display:none}
+.fab{position:fixed;z-index:34;right:16px;bottom:calc(20px + var(--safe-b));width:56px;height:56px;border-radius:50%;display:none}
 @media (max-width:720px){.fab{display:inline-flex}}
 .map{position:relative;height:min(64dvh,560px);overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;background:var(--glass-lite)}
 .map:active{cursor:grabbing}
@@ -530,6 +538,9 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   down: '<path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/>',
   spark: '<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/><path d="M19 15c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5z"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
@@ -879,12 +890,22 @@ function toast(msg, ms = /^Ошибка/.test(msg) ? 8000 : 2600) {
 /* ═════════════ Shell ═════════════ */
 function topBar() {
   return `<header class="top"><div class="top-in glass">
-    <a class="brand" href="#/" aria-label="regime — все доски"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span></a>
+    <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню regime"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span></button>
     <nav class="seg" aria-label="Пространство">${SPACES.map(([id, n]) =>
       `<button type="button" data-act="space" data-id="${id}" aria-pressed="${S.space === id}">${n}</button>`).join('')}</nav>
     <div class="meter" id="meter">${meterHTML()}</div>
     ${acctHTML()}
-  </div></header>`;
+  </div>${ui.menu ? menuHTML() : ''}</header>`;
+}
+/** Вертикальное меню по нажатию на иконку приложения: доски, виды текущей доски, аккаунт. */
+function menuHTML() {
+  const item = (act, ic, label, extra = '') => `<button class="mi" type="button" role="menuitem" data-act="${act}" ${extra}>${icon(ic, 19)}<span>${label}</span></button>`;
+  return `<div class="menu-scrim" data-act="menu-close"></div><nav class="menu glass" role="menu" aria-label="Меню">
+    ${item('menu-home', 'grid', 'Все доски', `aria-current="${!ctx}"`)}
+    ${ctx ? `<p class="mh">${esc(ctx.b.title)}</p>${VIEWS.map(([k, n]) => item('view', k, n, `data-id="${k}" aria-current="${ctx.view === k}"`)).join('')}` : ''}
+    <hr>
+    ${session ? item('account', 'user', `@${esc(session.nick)} · выйти`) : item('login', 'user', 'Войти')}
+  </nav>`;
 }
 const SYNC_TXT = { idle: '', saving: 'сохраняется…', ok: 'сохранено в аккаунте', offline: 'нет связи — сохранено на устройстве', error: 'ошибка синхронизации' };
 function acctHTML() {
@@ -1033,6 +1054,7 @@ function boardPage() {
     </div>
     ${g ? `<div class="banner glass">${icon('eye')} Гостевой просмотр: скрытые карточки не видны, править нельзя.</div>` : ''}
     <div class="toolbar glass">
+      <button class="btn sm view-now" type="button" data-act="menu" aria-label="Сменить вид">${icon(view, 17)}${VIEWS.find(([k]) => k === view)?.[1] ?? ''}${icon('chev', 15)}</button>
       <nav class="views seg" role="tablist" aria-label="Представление">${VIEWS.map(([k, n]) =>
         `<button type="button" role="tab" data-act="view" data-id="${k}" aria-selected="${view === k}">${icon(k)}<span class="vl">${n}</span></button>`).join('')}</nav>
       <label class="search">${icon('search', 17)}<span class="sr">Фильтр по тексту</span>
@@ -1541,12 +1563,15 @@ function newCard(colId) {
 const CLICK = {
   'auth-tab': (el) => { ui.auth = el.dataset.id; ui.authForm.nick = document.getElementById('au-nick')?.value ?? ui.authForm.nick; ui.authForm.err = ''; render(); },
   guest: () => { store.set('regime-guest', '1'); ui.auth = null; render(); },
-  login: () => { ui.auth = 'login'; render(); },
-  account: async () => { if (await confirmBox(`Вы вошли как @${session.nick}. ${SYNC_TXT[sync] ? 'Статус: ' + SYNC_TXT[sync] + '. ' : ''}Выйти из аккаунта?`, 'Выйти')) signOut(); },
+  login: () => { ui.menu = false; ui.auth = 'login'; render(); },
+  account: async () => { if (ui.menu) { ui.menu = false; render(); } if (await confirmBox(`Вы вошли как @${session.nick}. ${SYNC_TXT[sync] ? 'Статус: ' + SYNC_TXT[sync] + '. ' : ''}Выйти из аккаунта?`, 'Выйти')) signOut(); },
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
   'reset-demo': async () => { if (await confirmBox('Вернуть пример бюро? Все изменения будут заменены демо-данными.')) { commit(() => { A.reset(); ensureMe(); }); toast('Пример бюро восстановлен'); } },
-  view: (el) => setView(el.dataset.id),
+  view: (el) => { ui.menu = false; setView(el.dataset.id); },
+  menu: () => { ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
+  'menu-close': () => { ui.menu = false; render(); },
+  'menu-home': () => { ui.menu = false; go('#/'); },
   'open-card': (el) => openCard(el.dataset.id),
   'close-card': () => setView(ctx.view, ''),
   'new-card': (el) => newCard(el.dataset.c),
@@ -1663,6 +1688,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     if (confirmDone) { confirmDone(false); return; }
+    if (ui.menu) { CLICK['menu-close'](); return; }
     if (ctx?.cardId) { setView(ctx.view, ''); return; }
     if (ui.sideOpen) { CLICK['toggle-side'](); return; }
   }
