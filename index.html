@@ -150,7 +150,7 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .meter b{display:block;font-size:14px;white-space:nowrap}
 .meter span{font-size:11.5px;color:var(--muted)}
 .ray{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--tint);background:var(--tint-soft)}
-@media (max-width:560px){.brand > span:last-child,.meter .disk{display:none}.top-in{gap:8px;padding-left:8px}}
+@media (max-width:560px){.brand > span:last-child,.meter .disk,.meter .ray{display:none}.top-in{gap:8px;padding-left:8px}}
 
 /* ───────────── Layout ───────────── */
 .page{max-width:1240px;margin:0 auto;padding:22px 16px 120px}
@@ -184,6 +184,15 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:36px;
 .newboard{display:grid;gap:10px;padding:16px;border-radius:var(--r-lg);align-content:start}
 .newboard .seg{justify-self:start;flex-wrap:wrap}
 .people{display:flex;flex-wrap:wrap;gap:10px}
+.rank{padding:6px;display:grid;gap:2px;border-radius:var(--r-lg)}
+.rank li{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 7.5em;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md)}
+.rank li.me{background:var(--glass-lite);box-shadow:inset 0 1px 0 var(--edge)}
+.rank .place{font-weight:700;color:var(--muted);text-align:center}
+.rank li:first-child .place{color:var(--tint)}
+.who-k{display:grid;gap:3px;min-width:0}.who-k b{font-size:14.5px}
+.kbar{height:4px;border-radius:4px;background:var(--hair);overflow:hidden;margin-top:3px}.kbar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--data),var(--data-hi))}
+.pts{font-size:18px;white-space:nowrap;text-align:right}
+.rank-note{margin-top:10px;max-width:70ch}
 .person{display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px}
 .ava{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff;flex:none;
   background:linear-gradient(160deg,hsl(var(--h,170) 55% 52%),hsl(var(--h,170) 60% 38%));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
@@ -440,7 +449,25 @@ const GUEST_KEY = 'regime-v1', OLD_KEY = 'kontur-v1'; // данные прежн
 const SB_URL = "https://aqkahreixgtmrsxjlyoq.supabase.co";
 const SB_KEY = "sb_publishable_5qQF6jV7tNFiYPJxz7TQvA_oVaMQ9c6"; // публичный ключ: доступ ограничен политиками RLS
 const NICK_DOMAIN = '@users.regime.app';                      // Supabase Auth работает с email: ник → служебный адрес
-const AI_COST = 80;
+/* Баллы режима — личный KPI. Считаются из самих досок, поэтому снятая галочка забирает баллы обратно. */
+const PTS = { low: 10, normal: 20, high: 35, critical: 50 }; // закрытая карточка, по приоритету
+const PTS_CHECK = 2;                                           // пункт чек-листа
+const ballov = (n) => plural(Math.round(n), 'балл', 'балла', 'баллов'); // plural объявлен ниже, вызывается позже
+/** Баллы людей в пространстве: { [personId]: { pts, cards, late } } */
+function kpi(space) {
+  const m = {};
+  const add = (id, n, late) => { if (!id) return; const r = m[id] || (m[id] = { pts: 0, cards: 0, late: 0 }); r.pts += n; if (late != null) { r.cards++; if (late) r.late++; } };
+  for (const b of S.boards) {
+    if (b.space !== space) continue;
+    for (const c of b.cards) {
+      const who = c.assigneeId || c.doneBy;
+      if (c.done) { const late = !!(c.due && c.doneAt && c.doneAt > c.due); add(who, (PTS[c.priority] || PTS.normal) * (late ? 0.5 : 1), late); }
+      for (const k of c.checks) if (k.done) add(c.assigneeId || k.by, PTS_CHECK);
+    }
+  }
+  return m;
+}
+const myPts = (space) => Math.round(kpi(space)[S.meId]?.pts || 0);
 const SPACES = [['team', 'Бюро'], ['personal', 'Личное']];
 const KINDS = [['project', 'Стадия П'], ['street', 'Улица'], ['notes', 'Заметки']];
 const VIEWS = [['kanban', 'Доска'], ['list', 'Список'], ['calendar', 'Календарь'], ['gantt', 'Гант'],
@@ -464,7 +491,7 @@ const QUICK = {
 };
 const AI_ERR = {
   unavailable: 'ИИ сейчас недоступен. Доска, файлы и сроки работают как обычно.',
-  provider: 'Сервис не ответил. Спросите ещё раз — лучи за пустой ответ не списываются.',
+  provider: 'Сервис не ответил. Спросите ещё раз.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
   bad: 'Такой запрос не отправляем.',
 };
@@ -509,6 +536,7 @@ const ICONS = {
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   chat: '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z"/>',
+  bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
 };
@@ -666,7 +694,6 @@ const touch = (b) => { b.updated = iso(); };
 
 const A = {
   setSpace(s) { S.space = s; },
-  spend(space, n) { if (S.rays[space] < n) return false; S.rays[space] -= n; return true; },
   addBoard(title, kind) {
     const id = uid('b');
     S.boards.unshift({
@@ -705,6 +732,7 @@ const A = {
     const c = b.cards.find((x) => x.id === id); if (!c) return;
     if (patch.columnId && patch.columnId !== c.columnId) A.moveCard(b, id, patch.columnId, null);
     delete patch.columnId;
+    if ('done' in patch && !!patch.done !== !!c.done) Object.assign(patch, patch.done ? { doneAt: iso(), doneBy: S.meId } : { doneAt: null, doneBy: null });
     Object.assign(c, patch, { touched: Date.now() }); touch(b);
   },
   moveCard(b, id, colId, beforeId) {
@@ -724,7 +752,7 @@ const A = {
     touch(b);
   },
   addCheck(c, text) { text = text.trim(); if (text) c.checks.push({ id: uid('ck'), text, done: false }); },
-  toggleCheck(c, id) { const k = c.checks.find((x) => x.id === id); if (k) k.done = !k.done; },
+  toggleCheck(c, id) { const k = c.checks.find((x) => x.id === id); if (k) { k.done = !k.done; k.by = k.done ? S.meId : null; } },
   removeCheck(c, id) { c.checks = c.checks.filter((x) => x.id !== id); },
   addNote(c, text) { text = text.trim(); if (text) c.notes.push({ id: uid('n'), authorId: S.meId, text, at: Date.now() }); },
   addLink(c, to, type) { if (to && to !== c.id && !c.links.some((l) => l.to === to)) c.links.push({ to, type }); },
@@ -878,7 +906,8 @@ function authPage() {
 }
 function meterHTML() {
   const sp = ctx ? ctx.b.space : S.space;
-  return `<div><b class="num">${fmtNum(S.rays[sp])}</b><span>лучей<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Лучи — расчётная единица ИИ">${icon('sun', 17)}</span>`;
+  const n = myPts(sp);
+  return `<div><b class="num">${fmtNum(n)}</b><span>${ballov(n)}<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
 }
 function missingPage() {
   return `<main class="page" style="max-width:560px;padding-top:80px">
@@ -888,6 +917,18 @@ function missingPage() {
 }
 
 /* ═════════════ Home ═════════════ */
+function rankHTML(people) {
+  const k = kpi(S.space);
+  const rows = people.map((p) => ({ p, r: k[p.id] || { pts: 0, cards: 0, late: 0 } })).sort((x, y) => y.r.pts - x.r.pts);
+  const top = Math.max(1, rows[0]?.r.pts || 0);
+  return `<ol class="rank glass">${rows.map(({ p, r }, i) => `<li class="${p.id === S.meId ? 'me' : ''}">
+      <span class="place num">${i + 1}</span>${avatar(p)}
+      <span class="who-k"><b>${esc(p.name)}${p.id === S.meId ? ' <span class="xs muted">· вы</span>' : ''}</b>
+        <span class="xs muted">${r.cards ? `закрыто ${r.cards} · ${r.late ? `опозданий ${r.late}` : 'в срок'}` : esc(p.title)}</span>
+        <span class="kbar"><i style="width:${Math.round(r.pts / top * 100)}%"></i></span></span>
+      <b class="pts num">${fmtNum(r.pts)}<span class="xs muted"> ${ballov(r.pts)}</span></b></li>`).join('')}</ol>
+    <p class="xs muted rank-note">Карточка закрыта в срок — ${PTS.low}/${PTS.normal}/${PTS.high}/${PTS.critical} баллов по приоритету (низкий → критический), с опозданием — вдвое меньше; пункт чек-листа — ${PTS_CHECK}. Баллы получает ответственный, а если его нет — тот, кто закрыл. Снял отметку — баллы ушли.</p>`;
+}
 function homePage() {
   const team = S.space === 'team';
   return `<main class="page">
@@ -927,8 +968,8 @@ function homeBody() {
       </form></li>
     </ul></section>
 
-  <section class="sec"><div class="sec-head"><h2 class="h2">Люди</h2></div>
-    <ul class="people">${people.map((p) => `<li class="person glass">${avatar(p)}<span><b style="display:block;font-size:14px">${esc(p.name)}</b><span class="xs muted">${esc(p.title)}</span></span></li>`).join('')}</ul></section>
+  <section class="sec"><div class="sec-head"><h2 class="h2">${S.space === 'team' ? 'Рейтинг' : 'Мои баллы'}</h2><span class="muted small">баллы режима · KPI</span></div>
+    ${rankHTML(people)}</section>
 
   <section class="sec"><div class="sec-head"><h2 class="h2">Файлы</h2><span class="muted num">${files.length}</span></div>
     ${files.length ? `<ul class="list glass">${files.map((f) =>
@@ -1373,7 +1414,7 @@ function sideHTML() {
       : '<p class="empty">Файлов на этой доске нет.</p>'}</div>`;
   }
   return `${tabs}<div class="side-body">
-    <p class="xs muted">В контекст идут только открытые карточки этой доски, скрытые не уходят. Один вопрос — ${AI_COST} лучей, сейчас ${fmtNum(S.rays[b.space])}.</p>
+    <p class="xs muted">В контекст идут только открытые карточки этой доски, скрытые не уходят. </p>
     <div class="ai-q">${QUICK[b.kind].map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}" ${a.busy ? 'disabled' : ''}>${esc(q)}</button>`).join('')}</div>
     <form class="inline" data-form="ask"><input class="field" id="ai-q" name="q" maxlength="400" placeholder="Вопрос по этой доске" aria-label="Вопрос по доске" value="${esc(a.q)}">
       <button class="btn primary icon" type="submit" ${a.busy ? 'disabled' : ''} aria-label="Спросить">${a.busy ? '<span class="spin"></span>' : icon('spark')}</button></form>
@@ -1386,7 +1427,7 @@ function sideHTML() {
       `<li><button type="button" data-act="open-card" data-id="${s.id}">${esc(s.title)}</button></li>`).join('')}</ul></details>` : ''}
   </div>`;
 }
-/** Локальный поиск-подсказка: работает без ИИ и без лучей. */
+/** Локальный поиск-подсказка: работает без ИИ. */
 function localFind(q, b) {
   const today = iso(), words = q.toLowerCase().match(/[a-zа-яё0-9]{3,}/g) || [];
   const stop = new Set(['что', 'как', 'почему', 'чем', 'где', 'это', 'здесь', 'когда', 'можно', 'лучше', 'отказались']);
@@ -1403,7 +1444,6 @@ async function ask(q) {
   q = q.trim(); const a = ui.ai, b = ctx?.b;
   if (!q || a.busy || !b) return;
   Object.assign(a, { q, answer: '', error: '', sources: [], found: [] });
-  if (S.rays[b.space] < AI_COST) { a.error = 'Лучи кончились. Доска на месте, вопросы остановлены.'; return refresh('side'); }
   const sources = b.cards.filter((c) => !c.hidden).map((c) => ({ id: c.id, title: c.title, excerpt: excerpt(b, c) }));
   a.busy = true; refresh('side');
   try {
@@ -1414,10 +1454,10 @@ async function ask(q) {
       : { ok: false, error: 'unavailable' };
     if (!res || !res.ok) { a.error = AI_ERR[res?.error] ?? AI_ERR.provider; a.found = localFind(q, b); }
     else if (!String(res.text || '').trim()) a.error = AI_ERR.empty;
-    else { A.spend(b.space, AI_COST); save(); a.answer = res.text; a.sources = sources; }
+    else { a.answer = res.text; a.sources = sources; }
   } catch { a.error = AI_ERR.provider; a.found = localFind(q, b); }
   a.busy = false;
-  if (ctx?.b === b) { refresh('side'); refresh('meter'); }
+  if (ctx?.b === b) refresh('side');
 }
 
 /* — Card sheet — */
