@@ -196,13 +196,15 @@ body:has(.menu) .fab{display:none}
 .menu hr{border:0;border-top:1px solid var(--hair);margin:6px 6px}
 .view-now{display:none;gap:6px}
 .brand{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.brand-name{font-weight:700;font-size:18px;letter-spacing:-.02em;color:inherit;text-decoration:none;display:flex;align-items:center;min-height:40px;padding:0 4px;margin-left:-8px;border-radius:10px;touch-action:manipulation}
+@media (hover:hover) and (pointer:fine){.brand-name:hover{color:var(--tint-hi)}}
 .brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;
   background:linear-gradient(160deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px -4px var(--tint)}
 .meter{margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 6px;text-align:right;line-height:1.15}
 .meter b{display:block;font-size:14px;white-space:nowrap}
 .meter span{font-size:11.5px;color:var(--muted)}
 .ray{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--tint);background:var(--tint-soft)}
-@media (max-width:560px){.brand > span:not(.brand-mark),.meter .disk,.meter .ray{display:none}.top-in{gap:8px;padding-left:8px}}
+@media (max-width:560px){.brand-name,.meter .disk,.meter .ray{display:none}.top-in{gap:8px;padding-left:8px}}
 
 /* ───────────── Layout ───────────── */
 .page{max-width:1240px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right,0px)) calc(120px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
@@ -516,7 +518,7 @@ main[data-enter]{animation:page-in .34s var(--ease-out)}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .sheet-top .col-badge{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 .sheet textarea.title{resize:none;overflow:hidden;line-height:1.25;min-height:44px;overflow-wrap:anywhere}
-@media (max-width:380px){.top-in{gap:6px;padding-left:8px}.top .seg button{padding:0 9px}.acct-in{padding:0}.meter{padding:0 2px}.meter span{font-size:10px}.top .brand>span:not(.brand-mark){display:none}}
+@media (max-width:380px){.top-in{gap:6px;padding-left:8px}.top .seg button{padding:0 9px}.acct-in{padding:0}.meter{padding:0 2px}.meter span{font-size:10px}.top .brand-name{display:none}}
 @media (max-width:360px){.toolbar select.field{flex:1 1 100%}}
 
 /* ───────────── Settings ───────────── */
@@ -1712,7 +1714,8 @@ function toast(msg, ms = /^Ошибка/.test(msg) ? 8000 : 2600) {
 /* ═════════════ Shell ═════════════ */
 function topBar() {
   return `<button class="skip" type="button" data-act="skip">К содержимому</button><header class="top"><div class="top-in glass">
-    <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню regime${unreadTotal() ? `, непрочитанных сообщений: ${unreadTotal()}` : ''}"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span><i class="udot" id="udot" aria-hidden="true" ${unreadTotal() ? '' : 'hidden'}>${unreadTotal() > 9 ? '9+' : unreadTotal() || ''}</i></button>
+    <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню${unreadTotal() ? `, непрочитанных сообщений: ${unreadTotal()}` : ''}"><span class="brand-mark">${icon('kanban', 17)}</span><i class="udot" id="udot" aria-hidden="true" ${unreadTotal() ? '' : 'hidden'}>${unreadTotal() > 9 ? '9+' : unreadTotal() || ''}</i></button>
+    <a class="brand-name" href="#/" title="На главную">regime</a>
     <nav class="seg" aria-label="Пространство">${SPACES.map(([id, n]) =>
       `<button type="button" data-act="space" data-id="${id}" aria-pressed="${S.space === id}">${n}</button>`).join('')}</nav>
     <div class="meter" id="meter">${meterHTML()}</div>
