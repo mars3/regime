@@ -28,9 +28,9 @@
   /* Палитра «iOS · ночное стекло»: тёмно-синий фон, бордовые и сине-бирюзовые переливы, дымчатое стекло, красный акцент */
   color-scheme: dark;
   --tint:#f0464f; --tint-hi:#ff6a71; --tint-soft:rgba(240,70,79,.22); --on-tint:#fff;
-  --text:#f4f5fa; --muted:rgba(226,230,245,.66); --faint:rgba(210,216,238,.42);
+  --text:#f4f5fa; --muted:rgba(226,230,245,.88); --faint:rgba(210,216,238,.58);
   --data:#c9cff6; --data-hi:#f4f5ff; --data-soft:rgba(201,207,246,.14);
-  --danger:#ff6b6b; --warn:#ffb454; --ok:#5fd4a0;
+  --danger:#ff6b6b; --danger-text:#ffa3a3; --warn:#ffb454; --ok:#5fd4a0;
   --bg:#0c0f22;
   --glass:rgba(118,128,172,.20);
   --glass-strong:rgba(150,160,200,.30);
@@ -73,6 +73,9 @@ ul,ol{list-style:none;margin:0;padding:0}
 svg{flex:none}
 :focus-visible{outline:2.5px solid var(--tint);outline-offset:2px}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:fixed;z-index:200;left:12px;top:-60px;padding:10px 16px;border-radius:999px;background:var(--bg);color:var(--text);border:1px solid var(--glass-border)}
+.skip:focus-visible{top:calc(8px + env(safe-area-inset-top,0px))}
+main:focus{outline:none}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .small{font-size:13px}
@@ -120,10 +123,11 @@ svg{flex:none}
 .auth{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
 .auth-card{width:100%;max-width:400px;padding:28px 24px;display:grid;gap:14px;border-radius:var(--r-lg,28px)}
 .auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;letter-spacing:-.03em}
+.auth-h{font:inherit;font-weight:700;margin:0}
 .auth-brand .brand-mark{width:40px;height:40px;border-radius:12px}
 .auth-seg{justify-self:center}
 .auth-card .lbl{display:grid;gap:6px}
-.auth-err{color:var(--danger);font-size:14px;font-weight:400}
+.auth-err{color:var(--danger-text);font-size:14px;font-weight:400}
 .auth-card .btn.ghost{white-space:normal;line-height:1.3;color:var(--muted)}
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;
@@ -132,14 +136,14 @@ svg{flex:none}
 @media (hover:hover) and (pointer:fine){.btn:hover{background:var(--glass-strong)}}
 .btn:active{transform:scale(.97)}
 .btn.primary{color:#fff;border-color:rgba(255,255,255,.35);
-  background:linear-gradient(180deg,var(--tint-hi),var(--tint));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -8px var(--tint)}
+  background:linear-gradient(180deg,#d63a44,#b82a34);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px -8px var(--tint)}
 
 .btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
 @media (hover:hover) and (pointer:fine){.btn.ghost:hover{background:var(--glass-lite)}}
 .btn.icon{width:44px;padding:0}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
 .btn.icon.sm{width:36px;padding:0}
-.btn.danger{color:var(--danger)}
+.btn.danger{color:var(--danger-text)}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:400;
   background:var(--glass-lite);border:1px solid var(--glass-border);transition:background .18s,color .18s}
 .chip[aria-pressed="true"]{background:var(--tint);color:#fff;border-color:transparent}
@@ -217,7 +221,7 @@ body:has(.menu) .fab{display:none}
 .bar{height:5px;border-radius:9px;background:var(--hair);overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--data),var(--data-hi))}
 .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--glass-lite);border:1px solid var(--glass-border)}
-.badge.late{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:transparent}
+.badge.late{color:var(--danger-text);background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:transparent}
 .newboard{display:grid;gap:10px;padding:16px;border-radius:var(--r-lg);align-content:start}
 .newboard .seg{justify-self:start;flex-wrap:wrap}
 .people{display:flex;flex-wrap:wrap;gap:10px}
@@ -225,14 +229,14 @@ body:has(.menu) .fab{display:none}
 .rank li{display:grid;grid-template-columns:22px 34px minmax(0,1fr) 7.5em;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md)}
 .rank li.me{background:var(--glass-lite);box-shadow:inset 0 1px 0 var(--edge)}
 .rank .place{font-weight:700;color:var(--muted);text-align:center}
-.rank li:first-child .place{color:var(--tint)}
+.rank li:first-child .place{color:#ffc4c7}
 .who-k{display:grid;gap:3px;min-width:0}.who-k b{font-size:14.5px}
 .kbar{height:4px;border-radius:4px;background:var(--hair);overflow:hidden;margin-top:3px}.kbar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--data),var(--data-hi))}
 .pts{font-size:18px;white-space:nowrap;text-align:right}
 .rank-note{margin-top:10px;max-width:70ch}
 .person{display:flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px}
 .ava{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#fff;flex:none;
-  background:linear-gradient(160deg,hsl(var(--h,170) 55% 52%),hsl(var(--h,170) 60% 38%));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+  background:linear-gradient(160deg,hsl(var(--h,170) 55% 34%),hsl(var(--h,170) 60% 27%));box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
 .ava.sm{width:24px;height:24px;font-size:10px}
 .list{border-radius:var(--r-md);overflow:hidden}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:560;list-style:none}
@@ -292,8 +296,8 @@ details[open] summary::before{transform:rotate(90deg)}
   transition:transform .2s var(--ease-out),scale .16s var(--ease-out),box-shadow .2s,opacity .2s}
 @media (hover:hover) and (pointer:fine){.card:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--edge),0 10px 24px -12px rgba(0,0,0,.3)}}
 .card:active{scale:.98}
-.card h4{margin:0;font-size:14px;font-weight:600;line-height:1.35}
-.card.done h4{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.card .ct{display:block;margin:0;font-size:14px;font-weight:600;line-height:1.35}
+.card.done .ct{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
 .card .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .card .foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;color:var(--muted)}
 .card .who{display:flex;align-items:center;gap:6px;min-width:0}
@@ -303,10 +307,10 @@ details[open] summary::before{transform:rotate(90deg)}
   background:var(--glass-strong)!important;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);rotate:2deg;scale:1.03;transition:none!important}
 .tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;
   color:hsl(var(--h) 50% 32%);background:hsla(var(--h),60%,55%,.16)}
-.tag{color:hsl(var(--h) 70% 76%);background:hsla(var(--h),60%,55%,.2)}
+.tag{color:hsl(var(--h) 80% 85%);background:hsla(var(--h),60%,55%,.2)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .p-high{background:var(--warn)} .p-critical{background:var(--danger)} .p-low{background:var(--faint)}
-.due.late{color:var(--danger);font-weight:650}
+.due.late{color:var(--danger-text);font-weight:650}
 .prog{height:4px;border-radius:4px;background:var(--hair);margin-top:9px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--data);border-radius:inherit}
 .hidden-note{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:11.5px;color:var(--muted)}
@@ -383,7 +387,7 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 .pin.none circle{fill:var(--faint)}
 .groups{display:grid;gap:12px;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .group{padding:12px 14px;border-radius:var(--r-md)}
-.group h4{margin:0 0 6px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+.group h2{margin:0 0 6px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
 .group button{display:block;width:100%;text-align:left;min-height:38px;font-size:14px;font-weight:560;border-radius:10px;padding:4px 8px;margin:0 -8px;width:calc(100% + 16px)}
 @media (hover:hover) and (pointer:fine){.group button:hover{background:var(--glass-lite)}}
 .note{font-size:13px;color:var(--muted);margin:10px 2px 0}
@@ -415,7 +419,7 @@ td .open{min-height:44px;text-align:left;font-weight:560;display:flex;align-item
 .sheet .title:focus{background:var(--glass-lite);padding-left:12px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .grid2 .field{min-width:0}
-.sheet h3{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.sheet h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
 .checks li label{display:flex;align-items:center;gap:12px;min-height:42px;font-size:14px;cursor:pointer}
 .checks .x{margin-left:auto;transition:opacity .15s}
 @media (hover:hover) and (pointer:fine){.checks .x{opacity:0}.checks li:hover .x,.checks .x:focus-visible{opacity:1}}
@@ -520,12 +524,14 @@ main[data-enter]{animation:page-in .34s var(--ease-out)}
 :is(.chip,.day,.col-add,.mi,.seg>button,.g-name,.col-mini):active{scale:.96}
 .row:active{scale:.99}
 /* Последним, чтобы перебить размеры выше: на сенсоре поля не мельче 16px, иначе iOS зумит страницу при фокусе */
+/* a11y: переключатель видов лежит на ярком свечении — подложка темнее, чтобы подписи держали 4.5:1 */
+.views.seg{background:rgba(14,16,36,.45)}
 /* break-ui: длинные и неразрывные значения */
 .nowrap{white-space:nowrap;flex:none}
 .fname{display:flex;gap:10px;align-items:center;min-width:0}.fname svg{flex:none}.fname span{min-width:0;overflow-wrap:anywhere}
 .star-list .grow{flex:1;min-width:0;overflow-wrap:anywhere}.star-list li button>:not(.grow){flex:none}
 .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card h4{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.card .ct{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .card .tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .who .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .who .ava,.card .who svg{flex:none}
@@ -1077,8 +1083,8 @@ function confirmBox(msg, ok = 'Да') {
   const from = document.activeElement;
   return new Promise((resolve) => {
     const box = document.createElement('div');
-    box.innerHTML = `<div class="scrim" style="z-index:110"></div><div class="confirm glass" role="alertdialog" aria-modal="true" aria-label="Подтверждение">
-      <p>${esc(msg)}</p><div class="confirm-act"><button class="btn" type="button" data-c="0">Отмена</button><button class="btn primary" type="button" data-c="1">${esc(ok)}</button></div></div>`;
+    box.innerHTML = `<div class="scrim" style="z-index:110"></div><div class="confirm glass" role="alertdialog" aria-modal="true" aria-label="Подтверждение" aria-describedby="confirm-msg">
+      <p id="confirm-msg">${esc(msg)}</p><div class="confirm-act"><button class="btn" type="button" data-c="0">Отмена</button><button class="btn primary" type="button" data-c="1">${esc(ok)}</button></div></div>`;
     confirmDone = (v) => {
       confirmDone = null; resolve(v); if (from?.isConnected) from.focus({ preventScroll: true });
       if (calm.matches) return box.remove();
@@ -1098,7 +1104,7 @@ function toast(msg, ms = /^Ошибка/.test(msg) ? 8000 : 2600) {
 
 /* ═════════════ Shell ═════════════ */
 function topBar() {
-  return `<header class="top"><div class="top-in glass">
+  return `<button class="skip" type="button" data-act="skip">К содержимому</button><header class="top"><div class="top-in glass">
     <button class="brand" type="button" data-act="menu" aria-haspopup="menu" aria-expanded="${!!ui.menu}" aria-label="Меню regime"><span class="brand-mark">${icon('kanban', 17)}</span><span>regime</span></button>
     <nav class="seg" aria-label="Пространство">${SPACES.map(([id, n]) =>
       `<button type="button" data-act="space" data-id="${id}" aria-pressed="${S.space === id}">${n}</button>`).join('')}</nav>
@@ -1125,8 +1131,8 @@ function acctHTML() {
 }
 function authPage() {
   const up = ui.auth === 'signup', a = ui.authForm;
-  return `<main class="auth" data-enter="p:auth"><form class="auth-card glass" data-form="auth" novalidate>
-    <div class="auth-brand"><span class="brand-mark">${icon('kanban', 20)}</span><b>regime</b></div>
+  return `<main id="main" tabindex="-1" class="auth" data-enter="p:auth"><form class="auth-card glass" data-form="auth" novalidate>
+    <div class="auth-brand"><span class="brand-mark">${icon('kanban', 20)}</span><h1 class="auth-h">regime</h1></div>
     <p class="muted small" style="text-align:center;margin-top:-6px">Доски, решения и файлы бюро</p>
     <div class="seg auth-seg" role="tablist">${[['login', 'Вход'], ['signup', 'Регистрация']].map(([id, n]) =>
       `<button type="button" role="tab" data-act="auth-tab" data-id="${id}" aria-selected="${ui.auth === id}">${n}</button>`).join('')}</div>
@@ -1145,7 +1151,7 @@ function meterHTML() {
   return `<div><b class="num" data-v="${n}" data-sp="${sp}">${fmtNum(n)}</b><span>${ballov(n)}<span class="disk"> · ${esc(S.disk[sp])}</span></span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
 }
 function missingPage() {
-  return `<main class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
+  return `<main id="main" tabindex="-1" class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
     <div class="glass" style="padding:28px"><h1 class="h1">Этой доски нет</h1>
     <p class="muted" style="margin-top:8px">Она в архиве или ссылка не та.</p>
     <a class="btn primary" style="margin-top:20px" href="#/">${icon('back')} К доскам</a></div></main>`;
@@ -1166,7 +1172,7 @@ function rankHTML(people) {
 }
 function homePage() {
   const team = S.space === 'team';
-  return `<main class="page" data-enter="p:home:${S.space}">
+  return `<main id="main" tabindex="-1" class="page" data-enter="p:home:${S.space}">
     <section class="hero">
       <p class="eyebrow">${team ? 'Бюро. Доски, решения и файлы.' : 'Личные заметки. Не смешиваются с бюро.'}</p>
       <h1 class="h1">${team ? 'Доски бюро' : 'Второй слой'}</h1>
@@ -1237,7 +1243,7 @@ function kindArt(k) {
       : `<rect x="28" y="22" width="110" height="54" rx="3" ${s}/><rect x="150" y="14" width="70" height="62" rx="3" ${s}/><path d="M28 78H292M236 40h56M264 28v40" ${s}/>`;
   return `<svg viewBox="0 0 320 96" aria-hidden="true">${body}</svg>`;
 }
-const avatar = (p, sm) => p ? `<span class="ava${sm ? ' sm' : ''}" style="--h:${hue(p.id)}" title="${esc(p.name)}">${esc(p.initials)}</span>` : '';
+const avatar = (p, sm) => p ? `<span class="ava${sm ? ' sm' : ''}" aria-hidden="true" style="--h:${hue(p.id)}" title="${esc(p.name)}">${esc(p.initials)}</span>` : '';
 
 /* ═════════════ Board ═════════════ */
 function visibleCards(b, f, today) {
@@ -1247,7 +1253,7 @@ function visibleCards(b, f, today) {
 }
 function boardPage() {
   const { b, view } = ctx, g = ui.f.guest;
-  return `<main class="page" data-enter="p:b:${esc(b.id)}">
+  return `<main id="main" tabindex="-1" class="page" data-enter="p:b:${esc(b.id)}">
     <div class="bhead">
       <div class="titles">
         <a class="crumb" href="#/">${icon('back', 16)} Все доски</a>
@@ -1263,7 +1269,7 @@ function boardPage() {
     </div>
     ${g ? `<div class="banner glass">${icon('eye')} Гостевой просмотр: скрытые карточки не видны, править нельзя.</div>` : ''}
     <div class="toolbar glass">
-      <button class="btn sm view-now" type="button" data-act="menu" aria-label="Сменить вид">${icon(view, 17)}${VIEWS.find(([k]) => k === view)?.[1] ?? ''}${icon('chev', 15)}</button>
+      <button class="btn sm view-now" type="button" data-act="menu" aria-label="${VIEWS.find(([k]) => k === view)?.[1] ?? ''} — сменить вид">${icon(view, 17)}${VIEWS.find(([k]) => k === view)?.[1] ?? ''}${icon('chev', 15)}</button>
       <nav class="views seg" role="tablist" aria-label="Представление">${VIEWS.map(([k, n]) =>
         `<button type="button" role="tab" data-act="view" data-id="${k}" aria-selected="${view === k}">${icon(k)}<span class="vl">${n}</span></button>`).join('')}</nav>
       <label class="search">${icon('search', 17)}<span class="sr">Фильтр по тексту</span>
@@ -1275,7 +1281,7 @@ function boardPage() {
       <button class="chip" type="button" data-act="f-guest" aria-pressed="${g}">${icon(g ? 'eyeoff' : 'eye', 15)} Как гость</button>
     </div>
     <div class="layout">
-      <section id="view" data-enter="v:${esc(b.id)}:${view}" aria-live="polite">${viewHTML()}</section>
+      <section id="view" data-enter="v:${esc(b.id)}:${view}" aria-label="${esc(VIEWS.find(([k]) => k === view)?.[1] || '')}">${viewHTML()}</section>
       <aside id="side" class="side glass${ui.sideOpen ? ' open' : ''}"${ui.sideOpen ? ' data-enter="side"' : ''} aria-label="ИИ и файлы">${sideHTML()}</aside>
     </div>
     ${g ? '' : `<button class="btn primary fab" type="button" data-act="new-card" aria-label="Новая карточка">${icon('plus', 24)}</button>`}
@@ -1305,15 +1311,15 @@ function cardHTML(c, b, today, extra = '') {
     ;
   const tagsHTML = tags.slice(0, 4).map((l) => `<span class="tag" style="--h:${hue(l.id)}">${esc(l.name)}</span>`).join('')
     + (tags.length > 4 ? `<span class="tag more" title="${esc(tags.slice(4).map((l) => l.name).join(', '))}">+${tags.length - 4}</span>` : '');
-  return `<article class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" data-enter="c:${esc(c.id)}" ${extra}
-      tabindex="0" role="button" aria-label="${esc(c.title)}">
-    <h4>${c.priority !== 'normal' ? `<span class="dot p-${c.priority}" title="Приоритет: ${PRIO[c.priority]}"></span> ` : ''}${esc(c.title)}</h4>
+  return `<div class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" data-enter="c:${esc(c.id)}" ${extra}
+      tabindex="0" role="button">
+    <span class="ct">${c.priority !== 'normal' ? `<span class="dot p-${c.priority}" title="Приоритет: ${PRIO[c.priority]}"></span><span class="sr">Приоритет: ${PRIO[c.priority]}. </span> ` : ''}${esc(c.title)}${c.done ? '<span class="sr"> (выполнено)</span>' : ''}</span>
     ${c.hidden ? `<span class="hidden-note">${icon('eyeoff', 13)} скрыта от гостя и от ИИ</span>` : ''}
     ${tags.length ? `<div class="tags">${tagsHTML}</div>` : ''}
     ${c.checks.length ? `<div class="prog" title="Чек-лист ${ok}/${c.checks.length}"><i data-bar="p:${esc(c.id)}" style="width:${(ok / c.checks.length) * 100}%"></i></div>` : ''}
     <div class="foot"><span class="who">${who ? `${avatar(who, 1)}<span class="nm" title="${esc(who.name)}">${esc(who.name)}</span>` : 'не назначен'}</span>
       <span class="due num${late ? ' late' : ''}">${c.done ? `${icon('check', 14)} ` : ''}${late ? 'срок прошёл · ' : ''}${fmtDate(c.due)}</span></div>
-  </article>`;
+  </div>`;
 }
 function kanbanView({ b, cards, today, locked }) {
   const cols = sortedCols(b).map((col) => {
@@ -1403,8 +1409,8 @@ function ganttView({ cards, today }) {
 /* — Canvas — */
 function canvasView({ cards, locked }) {
   return `<div class="canvas glass" data-scroll="canvas"><div class="plane">${cards.map((c) =>
-    `<article class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" ${locked ? '' : 'data-drag="canvas"'} tabindex="0" role="button"
-      style="left:${c.x | 0}px;top:${c.y | 0}px"><h4>${esc(c.title)}</h4><p>${esc(c.body || 'Пустая карточка')}</p></article>`).join('')}</div></div>
+    `<div class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" ${locked ? '' : 'data-drag="canvas"'} tabindex="0" role="button"
+      style="left:${c.x | 0}px;top:${c.y | 0}px"><span class="ct">${esc(c.title)}</span><p>${esc(c.body || 'Пустая карточка')}</p></div>`).join('')}</div></div>
     <p class="note">${locked ? 'Гостевой просмотр: раскладку менять нельзя.' : 'Карточки двигаются свободно, раскладка сохраняется.'}</p>`;
 }
 
@@ -1428,11 +1434,11 @@ function starsView({ cards }) {
   })).join('');
   const nodes = cards.map((c) => {
     const p = P.get(c.id), cls = c.id === sel ? ' on' : sel && !near.has(c.id) ? ' dim' : '';
-    return `<g class="node${cls}${linked.has(c.id) ? '' : ' orphan'}" data-act="star" data-id="${c.id}" tabindex="0" role="button" aria-label="${esc(c.title)}">
+    return `<g class="node${cls}${linked.has(c.id) ? '' : ' orphan'}" data-act="star" data-id="${c.id}" tabindex="0" role="button" aria-label="${p.n}. ${esc(c.title)}">
       <title>${esc(c.title)}</title><circle cx="${p.x}" cy="${p.y}" r="${c.id === sel ? 17 : 14}"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle">${p.n}</text></g>`;
   }).join('');
   return `<p class="note" style="margin:0 2px 10px">${orphans.length ? `Без связей: ${orphans.length}. Их не найти через соседние карточки.` : 'У всех видимых карточек есть связь.'}</p>
-    <div class="figure glass"><svg viewBox="0 0 640 430" role="img" aria-label="Граф связей карточек">${edges}${nodes}</svg></div>
+    <div class="figure glass"><svg viewBox="0 0 640 430" role="group" aria-label="Граф связей карточек">${edges}${nodes}</svg></div>
     ${sel ? `<p style="margin-top:12px"><button class="btn primary" type="button" data-act="open-card" data-id="${sel}">Открыть «${esc(cards.find((c) => c.id === sel).title)}»</button></p>` : ''}
     <ol class="list glass star-list" style="margin-top:12px">${cards.map((c) =>
       `<li class="${c.id === sel ? 'on' : ''}"><button type="button" data-act="star" data-id="${c.id}"><span class="muted num" style="width:22px">${P.get(c.id).n}</span>
@@ -1443,7 +1449,7 @@ function starsView({ cards }) {
 function pinGroups(kind, cards) {
   return `<div class="groups">${(PINS[kind] || []).map(([id, label]) => {
     const list = cards.filter((c) => c.pin === id);
-    return list.length ? `<div class="group lite"><h4><span>${label}</span><span class="num">${list.length}</span></h4>${list.map((c) =>
+    return list.length ? `<div class="group lite"><h2><span>${label}</span><span class="num">${list.length}</span></h2>${list.map((c) =>
       `<button type="button" data-act="open-card" data-id="${c.id}">${esc(c.title)}</button>`).join('')}</div>` : '';
   }).join('')}</div>`;
 }
@@ -1460,7 +1466,7 @@ function iso3(x, y, w, d, h) {
     poly([[w, 0, 0], [w, d, 0], [w, d, h], [w, 0, h]], 'svg-line svg-ink');
 }
 function modelView({ cards }) {
-  return `<div class="figure glass"><svg viewBox="0 0 640 380" role="img" aria-label="Масса квартала">
+  return `<div class="figure glass"><svg viewBox="0 0 640 380" role="group" aria-label="Масса квартала">
     <polygon class="svg-soft" points="180,300 340,300 390,270 230,270"/>
     ${iso3(150, 250, 120, 80, 78)}${iso3(300, 230, 90, 70, 130)}
     <text class="svg-text" x="214" y="292">двор</text>
@@ -1469,7 +1475,7 @@ function modelView({ cards }) {
   </svg></div><p class="note">Масса квартала, не файл IFC. Точки задаются в карточке — поле «Точка на модели».</p>${pinGroups('project', cards)}`;
 }
 function siteView({ cards }) {
-  return `<div class="figure glass"><svg viewBox="0 0 640 420" role="img" aria-label="План участка">
+  return `<div class="figure glass"><svg viewBox="0 0 640 420" role="group" aria-label="План участка">
     <rect x="24" y="24" width="592" height="44" rx="8" class="svg-line"/><text class="svg-text" x="38" y="51">проезд, север</text>
     <rect x="70" y="96" width="500" height="250" rx="6" class="svg-paper" stroke-dasharray="6 4"/>
     <rect x="110" y="130" width="160" height="90" rx="4" class="svg-paper"/><text class="svg-text" x="122" y="180">секция А</text>
@@ -1525,7 +1531,7 @@ function siteMapView({ b, cards, locked }) {
       <p class="map-fail glass" hidden>Подложка не загрузилась — нет сети или её блокирует окно просмотра. Метки и «План» работают.</p>
     </div>
     <p class="note">На карте: ${placed}.${loose.length ? ` Без места: ${loose.length}.` : ''}</p>
-    ${loose.length && !locked ? `<div class="groups"><div class="group lite"><h4><span>Без места — нажмите, затем коснитесь карты</span><span class="num">${loose.length}</span></h4>${loose.map((c) =>
+    ${loose.length && !locked ? `<div class="groups"><div class="group lite"><h2><span>Без места — нажмите, затем коснитесь карты</span><span class="num">${loose.length}</span></h2>${loose.map((c) =>
       `<button type="button" data-act="place-card" data-id="${c.id}">${esc(c.title)}</button>`).join('')}</div></div>` : ''}`;
 }
 function drawMap() {
@@ -1623,7 +1629,7 @@ addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setT
 
 function streetView({ cards }) {
   const blocks = [[40, 70, 70, 140], [120, 40, 54, 170], [186, 90, 90, 120], [288, 50, 60, 160], [360, 80, 100, 130], [472, 46, 80, 164]];
-  return `<div class="figure glass"><svg viewBox="0 0 640 280" role="img" aria-label="Развёртка улицы">
+  return `<div class="figure glass"><svg viewBox="0 0 640 280" role="group" aria-label="Развёртка улицы">
     <path d="M20 210H620" class="svg-ink" stroke-width="1.5"/>
     ${blocks.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="svg-paper"/>`).join('')}
     <text class="svg-muted" x="40" y="250">фасады по модулю, без коробов</text>
@@ -1706,7 +1712,7 @@ function sheetHTML() {
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
   const col = b.columns.find((x) => x.id === c.columnId);
   return `<div class="scrim" data-act="close-card" data-enter="sheet-scrim"></div>
-  <aside class="sheet glass" data-enter="sheet" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  <div class="sheet glass" data-enter="sheet" role="dialog" aria-modal="true" aria-label="Карточка: ${esc(c.title)}" tabindex="-1">
     <div class="sheet-top"><span class="badge col-badge" title="${esc(col?.title)}">${esc(col?.title)}</span>${c.hidden ? `<span class="badge">${icon('eyeoff', 12)} скрыта</span>` : ''}
       <button class="btn ghost icon" style="margin-left:auto" type="button" data-act="close-card" aria-label="Закрыть карточку">${icon('close')}</button></div>
     <div class="sheet-body" data-scroll="sheet">
@@ -1723,18 +1729,18 @@ function sheetHTML() {
         ${g ? `<button class="btn sm" type="button" data-act="show-on-map" data-id="${c.id}">Показать</button>` : ''}
         ${L ? '' : `<button class="btn sm" type="button" data-act="place-card" data-id="${c.id}">${g ? 'Переставить' : 'Указать на карте'}</button>`}
         ${!L && c.geo ? `<button class="btn ghost sm" type="button" data-act="unplace" aria-label="Убрать с карты">${icon('close', 15)}</button>` : ''}</div>`; })()}
-      <div><h3 style="margin-bottom:8px">Метки</h3>
+      <div><h2 style="margin-bottom:8px">Метки</h2>
         <div class="labels">${b.labels.map((l) => `<button type="button" style="--h:${hue(l.id)}" data-act="label" data-id="${l.id}" aria-pressed="${c.labelIds.includes(l.id)}" ${dis}>${esc(l.name)}</button>`).join('') || '<span class="small muted">Меток на доске нет.</span>'}</div>
         ${L ? '' : `<form class="inline" style="margin-top:8px" data-form="add-label"><input class="field" id="cf-label" name="v" enterkeyhint="done" placeholder="Новая метка" aria-label="Новая метка" maxlength="40"><button class="btn" type="submit">Метка</button></form>`}
       </div>
       <label class="lbl">Описание<textarea class="field" id="cf-body" data-field="body" ${dis} rows="5">${esc(c.body)}</textarea></label>
-      <div><h3>${icon('check', 17)} Чек-лист ${c.checks.length ? `<span class="count">${c.checks.filter((k) => k.done).length}/${c.checks.length}</span>` : ''}</h3>
+      <div><h2>${icon('check', 17)} Чек-лист ${c.checks.length ? `<span class="count">${c.checks.filter((k) => k.done).length}/${c.checks.length}</span>` : ''}</h2>
         <ul class="checks" style="margin-top:4px">${c.checks.map((k) => `<li data-enter="k:${esc(k.id)}"><label><input type="checkbox" data-check="${k.id}" ${k.done ? 'checked' : ''} ${dis}>
           <span ${k.done ? 'class="muted" style="text-decoration:line-through"' : ''}>${esc(k.text)}</span>
           ${L ? '' : `<button class="btn ghost icon sm x" type="button" data-act="check-del" data-id="${k.id}" aria-label="Удалить пункт">${icon('close', 14)}</button>`}</label></li>`).join('')}</ul>
         ${L ? '' : `<form class="inline" style="margin-top:6px" data-form="add-check"><input class="field" id="cf-check" name="v" enterkeyhint="done" placeholder="Пункт" aria-label="Пункт чек-листа" maxlength="200"><button class="btn" type="submit">Добавить</button></form>`}
       </div>
-      <div><h3>${icon('link', 17)} Связи</h3>
+      <div><h2>${icon('link', 17)} Связи</h2>
         <ul class="links" style="margin-top:4px">${c.links.map((l) => { const t = b.cards.find((x) => x.id === l.to); return `<li data-enter="l:${esc(l.to)}">
           <button class="go" type="button" ${t ? `data-act="open-card" data-id="${t.id}"` : 'disabled'}><span class="kind">${LINKS[l.type]}</span> ${esc(t?.title ?? 'карточка удалена')}</button>
           ${L ? '' : `<button class="btn ghost sm" type="button" data-act="unlink" data-id="${esc(l.to)}">снять</button>`}</li>`; }).join('') || '<li class="small muted">связей нет</li>'}</ul>
@@ -1743,7 +1749,7 @@ function sheetHTML() {
           <select class="field" name="to" aria-label="Карточка" required><option value="">выберите карточку</option>${b.cards.filter((x) => x.id !== c.id && !c.links.some((l) => l.to === x.id)).map((x) => opt(x.id, x.title)).join('')}</select>
           <button class="btn" type="submit" style="grid-column:1/-1">Связать</button></form>`}
       </div>
-      <div><h3>${icon('chat', 17)} Обсуждение</h3>
+      <div><h2>${icon('chat', 17)} Обсуждение</h2>
         <ul class="notes" style="margin-top:8px">${c.notes.map((n) => { const p = person(n.authorId); return `<li data-enter="n:${esc(n.id || n.at)}"><p class="by">${avatar(p, 1)}${esc(p?.name ?? 'участник')} · ${fmtTime(n.at)}</p><p class="pre">${esc(n.text)}</p></li>`; }).join('') || '<li class="small muted" style="background:none;padding:0">сообщений нет</li>'}</ul>
         ${L ? '' : `<form class="inline" style="margin-top:8px" data-form="add-note"><input class="field" id="cf-note" name="v" enterkeyhint="send" placeholder="Сообщение" aria-label="Сообщение" maxlength="2000"><button class="btn primary" type="submit">Отправить</button></form>`}
       </div>
@@ -1754,7 +1760,7 @@ function sheetHTML() {
       <p class="xs muted">Срок на карточке: ${fmtDate(c.due)} · изменена ${fmtTime(c.touched)}</p>
       ${L ? '' : `<button class="btn danger" type="button" data-act="remove-card">${icon('trash')} Убрать карточку</button>`}
     </div>
-  </aside>`;
+  </div>`;
 }
 
 /* ═════════════ Actions ═════════════ */
@@ -1784,7 +1790,8 @@ const CLICK = {
   menu: (el) => { ui.menuFrom = el.classList.contains('view-now') ? '.view-now' : '.brand'; ui.menu = !ui.menu; render(); if (ui.menu) document.querySelector('.menu .mi[aria-current="true"]')?.focus(); },
   'menu-close': () => { leave('.menu', 140); ui.menu = false; render(); },
   'menu-home': () => { ui.menu = false; go('#/'); },
-  'open-card': (el) => openCard(el.dataset.id),
+  'open-card': (el) => { openCard(el.dataset.id); document.querySelector('.sheet')?.focus({ preventScroll: true }); },
+  skip: () => document.getElementById('main')?.focus(),
   'close-card': () => { leave('.scrim[data-enter], .sheet', 280); setView(ctx.view, ''); },
   'new-card': (el) => newCard(el.dataset.c),
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
@@ -1909,6 +1916,27 @@ document.addEventListener('keydown', (e) => {
     if (ui.menu) { CLICK['menu-close'](); document.querySelector(ui.menuFrom || '.brand')?.focus(); return; }
     if (ctx?.cardId) { const id = ctx.cardId; CLICK['close-card'](); document.querySelector(`#view [data-act=open-card][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
     if (ui.sideOpen) { CLICK['toggle-side'](); document.querySelector('[data-act=toggle-side]')?.focus(); return; }
+  }
+  if (e.key === 'Tab') { // фокус не уходит из открытого модального окна
+    const m = document.querySelector('.confirm:not(.out)') || document.querySelector('.sheet:not(.out)');
+    if (m) {
+      const f = [...m.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent);
+      const first = f[0], last = f[f.length - 1];
+      if (!m.contains(t)) { e.preventDefault(); first?.focus(); return; }
+      if (e.shiftKey && (t === first || t === m)) { e.preventDefault(); last?.focus(); return; }
+      if (!e.shiftKey && t === last) { e.preventDefault(); first?.focus(); return; }
+    }
+  }
+  const grp = t.closest?.('[role=tablist],[role=menu]');
+  if (grp && /^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key) && !typing) {
+    const items = [...grp.querySelectorAll('[role=tab],[role=menuitem]')].filter((x) => !x.disabled), i = items.indexOf(t);
+    const vert = grp.getAttribute('role') === 'menu', next = vert ? 'ArrowDown' : 'ArrowRight', prev = vert ? 'ArrowUp' : 'ArrowLeft';
+    if (i >= 0 && [next, prev, 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const to = items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === next ? 1 : -1) + items.length) % items.length];
+      if (vert) to.focus(); else { const id = to.dataset.id, act = to.dataset.act; to.click(); (document.querySelector(`[data-act="${act}"][data-id="${id}"]`) || to).focus(); }
+      return;
+    }
   }
   if ((e.key === 'Enter' || e.key === ' ') && !typing && t.matches('[role=button][data-act]')) { e.preventDefault(); t.click(); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
