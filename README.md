@@ -1,5 +1,9 @@
 # regime
 
+**Русский · [Қазақша](#қазақша) · [English](#english)**
+
+### Русский
+
 **Режим не обсуждается. Режим соблюдается.**
 
 Каждая задача — на доске. Каждый срок — под контролем. Каждое решение — записано и не теряется.
@@ -8,9 +12,33 @@
 
 Проект двигается тогда, когда двигаешься ты. Открывай regime и делай.
 
----
-
 regime — проектная доска бюро: доски, карточки, сроки, карта участка. Вход по нику и паролю, данные хранятся в Supabase.
+
+### Қазақша
+
+**Режим талқыланбайды. Режим сақталады.**
+
+Әр тапсырма — тақтада. Әр мерзім — бақылауда. Әр шешім — жазылған және жоғалмайды.
+Мұнда шабыт күтпейді, кінәлі іздемейді. Мұнда тақтаны ашады, карточканы алады және оны соңына дейін жеткізеді.
+Мерзімі өткені бәріне көрінеді. Біткені бәріне көрінеді. Жұмыс реті келгенде емес, күн сайын жүреді.
+
+Сен қозғалғанда ғана жоба алға жылжиды. regime-ді аш та, істе.
+
+regime — бюроның жобалық тақтасы: тақталар, карточкалар, мерзімдер, учаске картасы. Кіру лақап ат пен құпиясөз арқылы, деректер Supabase-те сақталады.
+
+### English
+
+**The regime is not up for debate. The regime is kept.**
+
+Every task is on the board. Every deadline is under control. Every decision is written down and never lost.
+Nobody here waits for inspiration or looks for someone to blame. Here you open the board, take a card and see it through.
+What is overdue, everyone sees. What is done, everyone sees. The work happens every day, not when it suits.
+
+The project moves when you move. Open regime and get it done.
+
+regime is a project board for an architecture studio: boards, cards, deadlines, a site map. Sign in with a nickname and password; data is stored in Supabase.
+
+---
 
 Приложение — один статический файл `index.html` без зависимостей. Его можно открыть в браузере или выложить на любой статический хостинг: GitHub Pages, Netlify, Cloudflare Pages, Vercel или свой сервер.
 
