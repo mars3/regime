@@ -98,7 +98,9 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       } catch (e) {
         status = 'error'; error = e instanceof Error ? e.message : String(e);
         console.error(JSON.stringify({ ask: logId, user: user.id, error }));
-        send('error', { error: req.signal.aborted ? 'aborted' : 'grok_failed' });
+        // deno-lint-ignore no-explicit-any
+        const st = (e as any)?.status;
+        send('error', { error: req.signal.aborted ? 'aborted' : st === 401 ? 'bad_key' : st === 403 || st === 402 ? 'no_credits' : st === 429 ? 'grok_busy' : 'grok_failed' });
       } finally {
         await rpc('ai_finish', { p_id: logId, p_tools: toolLog, p_status: status, p_error: error, p_ms: Date.now() - started }).catch(() => {});
         try { ctrl.close(); } catch { /* уже закрыт */ }

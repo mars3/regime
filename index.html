@@ -593,7 +593,7 @@ html[data-theme="soft"] :is(.btn:not(.primary):not(.ghost),.chip,.ai-q button,.b
 html[data-theme="soft"] :is(.btn:not(.primary):not(.ghost),.chip):active{box-shadow:var(--in)}
 @media (hover:hover) and (pointer:fine){html[data-theme="soft"] .btn:not(.primary):not(.ghost):hover{background:var(--sf-hi)}}
 html[data-theme="soft"] .btn.primary{border-color:transparent;background:linear-gradient(180deg,#e2483c,#c22a22);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),5px 5px 12px var(--sh-d),-4px -4px 10px var(--sh-l)}
-html[data-theme="soft"] .chip[aria-pressed="true"]{background:var(--tint);color:#fff;box-shadow:var(--in)}
+html[data-theme="soft"] .chip.chip.chip[aria-pressed="true"]{background:var(--tint);color:#fff;box-shadow:var(--in)}
 html[data-theme="soft"] :is(.seg button[aria-pressed="true"],.seg button[aria-selected="true"],.seg button[aria-checked="true"],.seg-pill){background:linear-gradient(145deg,var(--sf-hi),var(--sf));box-shadow:var(--raise)}
 html[data-theme="soft"] .seg.pilled button[aria-pressed="true"],html[data-theme="soft"] .seg.pilled button[aria-selected="true"]{background:transparent;box-shadow:none}
 html[data-theme="soft"] .badge.late{background:rgba(217,58,50,.1);box-shadow:none}
@@ -784,6 +784,9 @@ const AI_ERR = {
   rate_limited: 'Лимит вопросов: 20 в час и 100 в сутки. Попробуйте позже.',
   not_authenticated: 'Сессия истекла. Войдите заново и спросите ещё раз.',
   provider: 'Сервис не ответил. Спросите ещё раз.',
+  no_credits: 'У аккаунта xAI закончились кредиты или достигнут лимит расходов. Пополните баланс на console.x.ai.',
+  bad_key: 'xAI не принял ключ. Проверьте секрет XAI_API_KEY в Supabase.',
+  grok_busy: 'Grok перегружен. Спросите через минуту.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
 };
 const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку' };
@@ -2251,7 +2254,7 @@ async function ask(q) {
   const me = { role: 'user', text: q }, bot = { role: 'assistant', text: '', tools: [], error: '', found: [] };
   a.msgs.push(me, bot); a.q = ''; a.busy = true;
   refresh('side'); aiScrollEnd();
-  const fail = (code) => { bot.error = AI_ERR[code] || AI_ERR.provider; if (['guest', 'not_configured', 'provider'].includes(code)) bot.found = localFind(q, b); };
+  const fail = (code) => { bot.error = AI_ERR[code] || AI_ERR.provider; if (['guest', 'not_configured', 'provider', 'no_credits', 'bad_key'].includes(code)) bot.found = localFind(q, b); };
   try {
     if (!session) { fail('guest'); return; }
     if (session.expires_at * 1000 < Date.now() + 60e3) await refreshSession();
@@ -2276,7 +2279,7 @@ async function ask(q) {
         if (ev === 'delta') { bot.text += d.text || ''; aiPaint(bot); }
         else if (ev === 'tool') { bot.tools.push({ name: d.name, ok: null }); aiRefresh(); }
         else if (ev === 'tool_result') { const t = bot.tools.find((x) => x.name === d.name && x.ok == null); if (t) t.ok = !!d.ok; aiRefresh(); }
-        else if (ev === 'error') { ended = true; if (d.error !== 'aborted') fail('provider'); }
+        else if (ev === 'error') { ended = true; if (d.error !== 'aborted') fail(AI_ERR[d.error] ? d.error : 'provider'); }
         else if (ev === 'done') ended = true;
       }
     }
