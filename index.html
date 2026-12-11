@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-dx17acCCiAMEeReSrno7nTbUDWqgYVcGOlUVYf06MPk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-/qhphcsadA7vyjyDs6G6E04IRR3fwt7I9OPTfS8Jbqo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -312,7 +312,10 @@ details[open] summary::before{transform:rotate(90deg)}
   .side{left:10px;right:10px;width:auto;bottom:calc(10px + var(--safe-b));top:auto;max-height:78dvh;border-radius:var(--r-xl)}
   .side.open{display:flex;animation:sheet-up .45s var(--ease-drawer)}
   .side.open.out{animation:sheet-down .26s var(--ease-out) forwards}
+  /* Клавиатура открыта (iPhone): панель занимает видимую над клавиатурой часть экрана, поле ввода — внизу, чат — над ним */
+  html.kb-open .side{top:calc(var(--vv-top,0px) + 8px);bottom:auto;height:calc(var(--vv-h,100dvh) - 16px);max-height:none;animation:none}
 }
+html.kb-open .sheet{top:calc(var(--vv-top,0px) + 8px);bottom:auto;height:calc(var(--vv-h,100dvh) - 16px);animation:none}
 @media (max-width:720px){
   .toolbar{top:66px;-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--glass-strong)} /* иначе fixed-док привязался бы к панели */
   .toolbar .views{display:none} /* на телефоне виды — в меню под иконкой приложения */
@@ -2478,6 +2481,18 @@ function aiPaint(m) {
   el.innerHTML = mdLite(m.text);
   const box = el.closest('.side-body'); if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
 }
+/* Видимая область над экранной клавиатурой (iOS не уменьшает под неё страницу) */
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement;
+  const sync = () => {
+    const kb = innerHeight - vv.height > 120 && matchMedia('(pointer:coarse)').matches;
+    root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`); root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`);
+    root.classList.toggle('kb-open', kb);
+    if (kb) { const f = document.activeElement; if (f?.closest?.('#side')) aiScrollEnd(); }
+  };
+  vv.addEventListener('resize', sync); vv.addEventListener('scroll', sync);
+})();
 function aiScrollEnd() { const box = document.querySelector('#side .side-body'); if (box) box.scrollTop = box.scrollHeight; }
 /** Вопрос к ИИ через Edge Function ask (ключ провайдера только на сервере). Ответ приходит потоком SSE. */
 async function ask(q) {
@@ -2659,7 +2674,10 @@ const CLICK = {
     const t = el.dataset.id;
     if (ui.sideOpen && ui.side === t) { sideSet(false); return; }
     sideSet(true, t);
-    (t === 'ask' ? document.getElementById('ai-q') : document.querySelector('#side [role=tab][aria-selected="true"]'))?.focus({ preventScroll: true });
+    // На телефоне не ставим курсор в поле вопроса сразу: иначе клавиатура закрывает панель. Человек нажмёт на поле сам.
+    const kbFirst = t === 'ask' && matchMedia('(pointer:fine)').matches;
+    (kbFirst ? document.getElementById('ai-q') : document.querySelector('#side [role=tab][aria-selected="true"]'))?.focus({ preventScroll: true });
+    if (t === 'ask') aiScrollEnd();
   },
   'toggle-side': () => { const t = ui.side; sideSet(!ui.sideOpen); if (!ui.sideOpen) document.querySelector(`[data-act=open-side][data-id="${t}"]`)?.focus({ preventScroll: true }); },
   pc: () => { ui.menu = false; go(`#/prod/${pcClampYear(new Date().getFullYear())}`); document.getElementById('main')?.focus({ preventScroll: true }); },
