@@ -3,7 +3,7 @@
 // Ключ DEEPSEEK_API_KEY живёт только в секретах Supabase Edge Functions и в браузер не попадает.
 // Провайдер меняется без правки кода: AI_BASE_URL, AI_MODEL, AI_API_KEY — любой сервис с OpenAI Responses API.
 import OpenAI from 'openai';
-import { SYSTEM_PROMPT } from './prompt.ts';
+import { BRIEF_PROMPT, SYSTEM_PROMPT } from './prompt.ts';
 import { TOOLS, runTool, type Ctx } from './tools.ts';
 
 type Env = Record<string, string | undefined>;
@@ -66,7 +66,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
       // deno-lint-ignore no-explicit-any
       const input: any[] = [
-        { role: 'system', content: `${SYSTEM_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}` },
+        { role: 'system', content: `${SYSTEM_PROMPT}\n\n${BRIEF_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}` },
         ...body.turns,
         { role: 'user', content: body.message },
       ];
