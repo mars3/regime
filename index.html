@@ -7,6 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-uKYVlJUQsrFhPXwJbdCYHjT8wPL+n5Dzt3LkQ3YDVy8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -437,7 +438,13 @@ input[type=date].field::-webkit-datetime-edit{padding:0}
 .checks li label{display:flex;align-items:center;gap:12px;min-height:42px;font-size:14px;cursor:pointer}
 .checks .x{margin-left:auto;transition:opacity .15s}
 @media (hover:hover) and (pointer:fine){.checks .x{opacity:0}.checks li:hover .x,.checks .x:focus-visible{opacity:1}}
-input[type=checkbox]{width:20px;height:20px;accent-color:var(--tint);flex:none}
+/* Свой чек-бокс: системный на iPhone в тёмной теме выглядит чёрным квадратом */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;width:20px;height:20px;flex:none;margin:0;border-radius:6px;cursor:pointer;
+  border:1.5px solid color-mix(in srgb,currentColor 55%,transparent);background:color-mix(in srgb,currentColor 8%,transparent) center/14px 14px no-repeat;
+  transition:background-color .12s,border-color .12s}
+input[type=checkbox]:checked{background-color:var(--tint);border-color:var(--tint);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+input[type=checkbox]:disabled{opacity:.5;cursor:default}
 .inline{display:flex;gap:8px}
 .inline .field{flex:1}
 .notes li{padding:10px 12px;border-radius:var(--r-sm);background:var(--glass-lite)}
@@ -686,8 +693,8 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .pc-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
 .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:14px}
 .pc-month{padding:14px 12px 10px;border-radius:var(--r-lg)}
-.pc-month h3{font-size:15.5px;margin:0 4px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.pc-month h3 small{color:var(--muted);font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pc-month h2{font-size:15.5px;font-weight:700;margin:0 4px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pc-month h2 small{color:var(--muted);font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 table.pc-t{min-width:0;table-layout:fixed;font-size:12.5px}
 .pc-t th{padding:2px 0 4px;text-align:center;font-size:10.5px;border:0;color:var(--faint)}
 .pc-t td{padding:1px;border:0;text-align:center}
@@ -1003,7 +1010,7 @@ async function pushNow(keepalive) {
     const r = await pushing; rec.syncedAt = r?.[0]?.updated_at || rec.syncedAt;
     if (rec.changedAt === sent) rec.changedAt = 0; // всё отправлено
     persist(); if (!pushTimer) setSync('ok');
-  } catch (e) { setSync(e.code === 'network' ? 'offline' : 'error'); if (e.code !== 'network' && e.code !== 'expired') toast(`Ошибка: не удалось сохранить на сервер — ${e.message}`); }
+  } catch (e) { setSync(e.code === 'network' ? 'offline' : 'error'); if (e.code !== 'network' && e.code !== 'expired') toast(/user_state_size|team_boards_data|23514/.test(e.message) ? 'Не сохранено: слишком много данных. Отправьте старые доски в архив или удалите лишние карточки.' : `Ошибка: не удалось сохранить на сервер — ${e.message}`); }
   finally { pushing = null; }
 }
 /** Забрать состояние с сервера: новее — берём его; есть неотправленные правки — отправляем свои. */
@@ -1157,7 +1164,7 @@ function pcMonth(y, m, focusDay) {
   }
   if (row.length) flush();
   return `<section class="pc-month glass" aria-label="${MONTHS[m]} ${y}">
-    <h3>${MONTHS[m]}<small>${st.work} раб. · ${fh(st.hours)} ч</small></h3>
+    <h2>${MONTHS[m]}<small>${st.work} раб. · ${fh(st.hours)} ч</small></h2>
     <table class="pc-t"><thead><tr>${pc.weeks ? '<th class="wk" aria-label="Неделя">№</th>' : ''}${['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map((w) => `<th>${w}</th>`).join('')}</tr></thead>
     <tbody>${cells}</tbody></table></section>`;
 }
@@ -1171,7 +1178,7 @@ function pcNormTable(y) {
   }
   add(`${y} год`, 1, 12, 'sum3');
   const avg = pcStats(ymd(y, 1, 1), ymd(y, 12, 31));
-  return `<div class="pc-scroll glass"><table class="pc-tab">
+  return `<div class="pc-scroll glass" tabindex="0" role="region" aria-label="Норма рабочего времени, таблица"><table class="pc-tab">
     <thead><tr><th>Период</th><th>Календарных</th><th>Рабочих</th><th>Выходных и праздничных</th><th>Часов при ${fh(pc.norm)}-ч неделе</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.cls}"><td><button class="pc-per" type="button" data-act="pc-period" data-from="${r.from}" data-to="${r.to}" aria-pressed="${pc.from === r.from && pc.to === r.to}">${r.label}</button></td><td>${r.cal}</td><td>${r.work}</td><td>${r.off}</td><td>${fh(r.hours)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>В среднем в месяц</td><td>${fh(avg.cal / 12)}</td><td>${fh(avg.work / 12)}</td><td>${fh(avg.off / 12)}</td><td>${fh(avg.hours / 12)}</td></tr></tfoot></table></div>`;
@@ -1191,7 +1198,7 @@ function pcHolidayTable(y) {
       <td>${mv.length ? `выходной переносится на ${mv.map((x) => `${dayName(x.to)} (${WD[pDate(x.to).getDay()]})`).join(', ')}` : g.kind === 'выходной день' && [0, 6].includes(wd) ? 'выпадает на выходной, не переносится' : 'нерабочий день'}</td></tr>`);
   }
   const extra = b.moves.filter((x) => x.by !== 'закон').map((x) => `<tr><td>${x.by === 'проект' ? 'Перенос по проекту приказа' : 'Перенос по приказу'}</td><td class="nowrap">${dayName(x.from)} → ${dayName(x.to)}</td><td>сб → ${WD[pDate(x.to).getDay()]}</td><td>суббота рабочая, отдых — ${dayName(x.to)}</td></tr>`).join('');
-  return `<div class="pc-scroll glass"><table class="pc-tab pc-hol"><thead><tr><th>Праздник</th><th>Дата</th><th>День недели</th><th>Как отдыхаем${pc.six ? ' (шестидневка)' : ''}</th></tr></thead><tbody>${items.join('')}${extra}</tbody></table></div>`;
+  return `<div class="pc-scroll glass" tabindex="0" role="region" aria-label="Праздники и выходные, таблица"><table class="pc-tab pc-hol"><thead><tr><th>Праздник</th><th>Дата</th><th>День недели</th><th>Как отдыхаем${pc.six ? ' (шестидневка)' : ''}</th></tr></thead><tbody>${items.join('')}${extra}</tbody></table></div>`;
 }
 function pcPage(y) {
   const b = pcBuild(y), total = pcStats(ymd(y, 1, 1), ymd(y, 12, 31));
@@ -1572,7 +1579,7 @@ const A = {
     return {
       id: uid('k'), columnId: col.id, title: 'Новая карточка', body: '', assigneeId: null, start: null, due: null, done: false,
       priority: 'normal', labelIds: [], checks: [], notes: [], links: [], hidden: false, order: n,
-      x: 80 + (n % 5) * 40, y: 80 + (n % 4) * 36, touched: Date.now(),
+      ...canvasSlot(b), touched: Date.now(),
     };
   },
   addCard(b, colId) { const c = A.makeCard(b, colId); if (!c) return null; b.cards.push(c); touch(b); return c.id; },
@@ -2292,6 +2299,15 @@ function ganttView({ cards, today }) {
 }
 
 /* — Canvas — */
+/** Первая свободная клетка холста (карточка 224 px + зазор), чтобы новые карточки не ложились друг на друга. */
+function canvasSlot(b) {
+  const W = 256, H = 160, taken = b.cards.map((c) => [c.x | 0, c.y | 0]);
+  for (let r = 0; r < 6; r++) for (let q = 0; q < 5; q++) {
+    const x = 40 + q * W, y = 40 + r * H;
+    if (!taken.some(([cx, cy]) => Math.abs(cx - x) < W - 16 && Math.abs(cy - y) < H - 16)) return { x, y };
+  }
+  const k = b.cards.length; return { x: 40 + (k % 5) * 40, y: 40 + (k % 4) * 36 };
+}
 function canvasView({ cards, locked }) {
   return `<div class="canvas glass" data-scroll="canvas"><div class="plane">${cards.map((c) =>
     `<div class="card lite${c.done ? ' done' : ''}" data-act="open-card" data-id="${c.id}" ${locked ? '' : 'data-drag="canvas"'} tabindex="0" role="button"

@@ -32,5 +32,14 @@ html = (root / 'src/app.html').read_text(encoding='utf-8')
 for mark, value in (('/*FONTS*/', fonts_css), ('/*SEED*/null', seed), ("/*SB_URL*/''", json.dumps(url)), ("/*SB_KEY*/''", json.dumps(key))):
     assert html.count(mark) == 1, mark
     html = html.replace(mark, value)
+# Политика безопасности контента: только наши встроенные скрипты (по хешу) и только сервер Supabase для сети
+import hashlib
+hashes = ' '.join("'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode('utf-8')).digest()).decode()
+                  for m in re.findall(r'<script>(.*?)</script>', html, re.S))
+host = re.sub(r'^https?://', '', url)
+csp = ("default-src 'none'; script-src %s; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; "
+       "connect-src %s wss://%s; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'") % (hashes, url, host)
+assert html.count('/*CSP*/') == 1
+html = html.replace('/*CSP*/', csp)
 pathlib.Path(args.out).write_text(html, encoding='utf-8')
 print(pathlib.Path(args.out).name, 'собран:', url)
