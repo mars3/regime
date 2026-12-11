@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-uKYVlJUQsrFhPXwJbdCYHjT8wPL+n5Dzt3LkQ3YDVy8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-dx17acCCiAMEeReSrno7nTbUDWqgYVcGOlUVYf06MPk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -218,6 +218,28 @@ body:has(.menu) .fab,body:has(#side.open) .fab{display:none}
 
 /* Home */
 .hero .search{margin-top:18px;max-width:640px}
+.hero-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:24px;align-items:start}
+@media (max-width:900px){.hero-row{grid-template-columns:minmax(0,1fr)}}
+.my-sum{border-radius:var(--r-lg);padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;margin-top:18px}
+.ms-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.ms-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-head h2{font-size:17px;font-weight:700}
+.ms-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ms-stat{display:grid;gap:2px;padding:8px 10px;border-radius:var(--r-md);background:var(--glass-lite);min-width:0}
+.ms-stat b{font-size:22px;font-weight:720;line-height:1.1;font-variant-numeric:tabular-nums}
+.ms-stat span{font-size:11.5px;color:var(--muted);line-height:1.25}
+.ms-stat.bad b{color:var(--danger-text)}
+.ms-stat.warn b{color:var(--warn)}
+html[data-theme="soft"] .ms-stat.warn b{color:#9a5a00}
+html[data-theme="soft"] .ms-stat{background:var(--bg);box-shadow:var(--in)}
+.ms-next{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.ms-next a{display:flex;justify-content:space-between;gap:12px;padding:7px 8px;border-radius:var(--r-sm,10px);color:inherit;text-decoration:none;font-size:13.5px;min-height:36px;align-items:center}
+@media (hover:hover) and (pointer:fine){.ms-next a:hover{background:var(--glass-lite)}}
+.ms-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-d{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
+.ms-d.late{color:var(--danger-text)}
+.ms-empty,.ms-foot{margin:0}
+@media (max-width:420px){.ms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .results{margin-top:12px;max-width:640px;border-radius:var(--r-md);overflow:hidden}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 16px;text-decoration:none;width:100%;text-align:left}
 .row + .row{border-top:1px solid var(--hair)}
@@ -2044,15 +2066,42 @@ function rankHTML(people) {
 function homePage() {
   const team = S.space === 'team';
   return `<main id="main" tabindex="-1" class="page" data-enter="p:home:${S.space}">
-    <section class="hero">
+    <div class="hero-row"><section class="hero">
       <p class="eyebrow">${team ? 'Бюро. Доски, решения и файлы.' : 'Личные заметки. Не смешиваются с бюро.'}</p>
       <h1 class="h1">${team ? 'Доски бюро' : 'Второй слой'}</h1>
       <label class="search glass">${icon('search', 20)}<span class="sr">Поиск</span>
         <input id="home-q" data-in="home-q" type="search" value="${esc(ui.q)}" placeholder="Поиск по доскам и карточкам" autocomplete="off" enterkeyhint="search"></label>
       <a class="btn sm pc-link" href="#/prod/${pcClampYear(new Date().getFullYear())}">${icon('calendar', 16)} Производственный календарь РК</a>
-    </section>
+    </section>${mySummary()}</div>
     <div id="home-body">${homeBody()}</div>
   </main>`;
+}
+/** Сводка «Мои задачи»: карточки текущего пользователя на досках этого пространства. В «Личном» — все карточки. */
+function mySummary() {
+  if (!S.meId) return '';
+  const team = S.space === 'team', today = iso(), d = new Date(); d.setDate(d.getDate() + 3); const soon = iso(d);
+  const wk = new Date(); wk.setDate(wk.getDate() - 7); const weekAgo = iso(wk);
+  const all = S.boards.filter((b) => b.space === S.space && !b.archived)
+    .flatMap((b) => b.cards.filter((c) => team ? c.assigneeId === S.meId : true).map((c) => ({ b, c })));
+  const open = all.filter(({ c }) => !c.done);
+  const late = open.filter(({ c }) => c.due && c.due < today);
+  const near = open.filter(({ c }) => c.due && c.due >= today && c.due <= soon);
+  const hot = open.filter(({ c }) => c.priority === 'high' || c.priority === 'critical');
+  const done = all.filter(({ c }) => c.done && c.doneAt && String(c.doneAt).slice(0, 10) >= weekAgo);
+  const next = open.filter(({ c }) => c.due).sort((x, y) => x.c.due.localeCompare(y.c.due)).slice(0, 3);
+  const stat = (n, label, cls = '') => `<div class="ms-stat${cls && n ? ' ' + cls : ''}"><b class="num">${n}</b><span>${label}</span></div>`;
+  return `<aside class="my-sum glass" aria-label="Мои задачи">
+    <div class="ms-head"><h2>Мои задачи</h2><span class="muted small">${team ? 'где вы ответственный' : 'все личные карточки'}</span></div>
+    <div class="ms-stats">
+      ${stat(open.length, plural(open.length, 'открыта', 'открыты', 'открыто'))}
+      ${stat(late.length, 'просрочено', 'bad')}
+      ${stat(near.length, 'срок ≤ 3 дней', 'warn')}
+      ${stat(hot.length, 'высокий приоритет', 'warn')}
+    </div>
+    ${next.length ? `<ul class="ms-next">${next.map(({ b, c }) => `<li><a href="${href(b.id, 'kanban', c.id)}"><span class="ms-t">${esc(c.title)}</span><span class="ms-d${c.due < today ? ' late' : ''}">${fmtDate(c.due)}</span></a></li>`).join('')}</ul>`
+      : `<p class="small muted ms-empty">${open.length ? 'У открытых задач нет сроков.' : team ? 'На вас пока нет задач.' : 'Открытых карточек нет.'}</p>`}
+    <p class="small muted ms-foot">Готово за 7 дней: <b class="num">${done.length}</b></p>
+  </aside>`;
 }
 function homeBody() {
   const today = iso();
