@@ -652,7 +652,15 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .mb-btn{gap:8px;padding-inline:10px 12px}.ava-stack{display:inline-flex}.ava-stack .ava{margin-left:-7px;box-shadow:0 0 0 2px var(--bg,#000)}.ava-stack .ava:first-child{margin-left:0}
 .mb-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:2px}.mb-list li{display:flex;align-items:center;gap:10px;min-height:48px}
 .mb-k{display:flex;flex-direction:column;min-width:0;flex:1}.mb-k b{overflow-wrap:anywhere}
-.mb-inv select{flex:1;min-width:0}
+.mb-h3{margin-top:14px}
+.mb-pick{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;max-height:min(320px,40dvh);overflow:auto;overscroll-behavior:contain}
+.mb-pick li{display:flex;align-items:center;gap:8px}
+.mb-row{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:48px;cursor:pointer;border-radius:var(--r-md);padding:2px 6px}
+.mb-row input{flex:none;width:18px;height:18px}
+.mb-row:has(input:checked){background:color-mix(in srgb,var(--text) 8%,transparent)}
+.mb-dm{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:40px;cursor:pointer;color:var(--muted)}
+.mb-acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}
+.msg-link{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:650}
 .mb-priv{display:flex;align-items:center;gap:8px;margin-top:14px;min-height:44px;cursor:pointer}
 .members .danger-text{color:var(--danger-text);margin-top:8px}
 .join-banner{flex-wrap:wrap}.join-banner>span{flex:1 1 220px}
@@ -1335,12 +1343,36 @@ async function boardRpc(fn, args, ok) {
   if (!session) return false;
   try {
     if (fn) await sb(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
-    else await sb(`/rest/v1/board_invites?board_id=eq.${encodeURIComponent(args.bid)}&user_id=eq.${session.user.id}`, { method: 'DELETE' });
+    else await sb(`/rest/v1/board_invites?board_id=eq.${encodeURIComponent(args.bid)}&user_id=eq.${args.uid || session.user.id}`, { method: 'DELETE' });
   } catch (e) { toast(MEMBER_ERR[e.code] || e.message || 'Не получилось — попробуйте ещё раз'); return false; }
   while (team.busy) await new Promise((r) => setTimeout(r, 60));
   await teamSync();
   render(); if (ok) toast(ok);
   return true;
+}
+/** Пригласить или сразу добавить отмеченных сотрудников; по желанию — написать каждому в личные сообщения. */
+async function membersBatch(kind) {
+  const b = ctx?.b, ids = [...ui.mbPick];
+  if (!b || !session) return;
+  if (!ids.length) { toast('Отметьте сотрудников в списке'); return; }
+  const fn = kind === 'add' ? 'add_board_member' : 'invite_to_board', done = [];
+  for (const id of ids) {
+    try { await sb(`/rest/v1/rpc/${fn}`, { method: 'POST', body: { bid: b.id, uid: id } }); done.push(id); }
+    catch (e) { toast(MEMBER_ERR[e.code] || e.message || 'Не получилось — попробуйте ещё раз'); break; }
+  }
+  if (done.length && ui.mbDm) {
+    const text = kind === 'add'
+      ? `Вы добавлены в участники доски «${b.title}». Открыть: #/b/${b.id}`
+      : `Приглашаю вас на доску «${b.title}». Принять можно на главной в разделе «Приглашения» или по ссылке: #/b/${b.id}`;
+    await Promise.all(done.map((id) => sb('/rest/v1/messages', { method: 'POST', body: { to_id: id, body: text } }).catch(() => null)));
+  }
+  done.forEach((id) => ui.mbPick.delete(id));
+  while (team.busy) await new Promise((r) => setTimeout(r, 60));
+  await teamSync(); render();
+  if (done.length) {
+    const names = done.map((id) => person(`u-${id}`)?.name || 'сотрудник').join(', ');
+    toast(`${kind === 'add' ? 'Добавлены' : 'Приглашения отправлены'}: ${names}`);
+  }
 }
 function teamLoop() {
   clearTimeout(team.timer); team.timer = 0;
@@ -1423,7 +1455,7 @@ function chatBodyHTML() {
     const d = iso(new Date(m.created_at)), mine = m.from_id === me;
     const sep = d !== day ? `<li class="chat-day">${d === iso() ? 'Сегодня' : fmtDate(d)}</li>` : ''; day = d;
     const st = mine && m.id === lastMine ? (m.read_at ? ' · прочитано' : ' · отправлено') : '';
-    return `${sep}<li class="msg${mine ? ' mine' : ''}"><span class="sr">${mine ? 'Вы' : `@${esc(person(`u-${m.from_id}`)?.name || '')}`}: </span><p>${esc(m.body)}</p><time datetime="${esc(m.created_at)}">${fmtClock(m.created_at)}${st}</time></li>`;
+    return `${sep}<li class="msg${mine ? ' mine' : ''}"><span class="sr">${mine ? 'Вы' : `@${esc(person(`u-${m.from_id}`)?.name || '')}`}: </span><p>${esc(m.body).replace(/#\/b\/[\w-]+/g, (h) => `<a class="msg-link" href="${h}">${team.dir[h.slice(4)]?.title ? `«${esc(team.dir[h.slice(4)].title)}»` : 'открыть доску'}</a>`)}</p><time datetime="${esc(m.created_at)}">${fmtClock(m.created_at)}${st}</time></li>`;
   }).join('')}</ol>`;
 }
 function chatHTML() {
@@ -1557,7 +1589,7 @@ const A = {
 function commit(fn, region) { const r = fn(); save(); region ? refresh(region) : render(); return r; }
 
 /* ═════════════ UI state & routing ═════════════ */
-const ui = {
+const ui = { mbPick: new Set(), mbDm: true,
   q: '',
   boardId: null, f: { q: '', who: '', late: false, guest: false },
   side: 'ask', sideOpen: false, cal: null, star: null, renaming: null,
@@ -1758,7 +1790,7 @@ function putFocus(f) {
 function grabScroll(root) { const m = {}; root.querySelectorAll('[data-scroll]').forEach((el) => { m[el.dataset.scroll] = [el.scrollLeft, el.scrollTop]; }); return m; }
 function putScroll(root, m) { root.querySelectorAll('[data-scroll]').forEach((el) => { const v = m[el.dataset.scroll]; if (v) { el.scrollLeft = v[0]; el.scrollTop = v[1]; } }); }
 function resetBoardUi(id) {
-  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false; ui.members = false;
+  ui.boardId = id; ui.f = { q: '', who: '', late: false, guest: false }; ui.star = null; ui.renaming = null; ui.sideOpen = false; ui.boardEdit = false; ui.members = false; ui.mbPick = new Set();
   aiStop(); ui.ai = aiFresh();
   const t = new Date(); ui.cal = { y: t.getFullYear(), m: t.getMonth(), sel: iso(t) };
 }
@@ -1865,13 +1897,26 @@ function membersHTML() {
     <ul class="mb-list">${people.map((p) => { const id = p.id.slice(2); return `<li>${avatar(p)}<span class="mb-k"><b>${esc(p.name)}${p.id === S.meId ? ' <span class="xs muted">· вы</span>' : ''}</b>
       <span class="xs muted one">${id === d.owner_id ? 'автор доски' : esc(p.title || '')}</span></span>
       ${own && id !== d.owner_id ? `<button class="btn sm ghost" type="button" data-act="member-remove" data-id="${esc(id)}" aria-label="Убрать ${esc(p.name)} из участников">Убрать</button>` : ''}</li>`; }).join('')}</ul>
-    ${mine ? (others.length ? `<form class="inline mb-inv" data-form="member-invite">
-        <select class="field" name="who" aria-label="Кого пригласить" required><option value="">Кого пригласить</option>${others.map((p) => `<option value="${esc(p.id.slice(2))}">${esc(p.name)}${p.nick ? ` · @${esc(p.nick)}` : ''}</option>`).join('')}</select>
-        <button class="btn primary" type="submit">Пригласить</button></form>` : '<p class="xs muted">Все в бюро уже участники этой доски.</p>')
-      : `<button class="btn primary" type="button" data-act="board-join">${d.private ? 'Принять приглашение' : 'Присоединиться'}</button>`}
+    ${mine ? addPeopleHTML(d, own, others) : `<button class="btn primary" type="button" data-act="board-join">${d.private ? 'Принять приглашение' : 'Присоединиться'}</button>`}
     ${own ? `<label class="mb-priv"><input type="checkbox" data-act="board-private" ${d.private ? 'checked' : ''}> ${icon('lock', 16)} Приватная доска</label>` : ''}
     ${mine && !own ? `<button class="btn ghost danger-text" type="button" data-act="board-leave">Выйти из доски</button>` : ''}
   </section>`;
+}
+/** Добавление сотрудников: отметить людей, затем «Пригласить» (они примут сами) или «Добавить сразу» (только автор). */
+function addPeopleHTML(d, own, others) {
+  if (!others.length) return '<p class="xs muted mb-none">Все в бюро уже участники этой доски.</p>';
+  const inv = d.invited || [], pick = ui.mbPick;
+  return `<h3 class="set-k mb-h3">Добавить сотрудников</h3>
+    <ul class="mb-pick">${others.map((p) => { const id = p.id.slice(2), wait = inv.includes(id); return `<li>
+      <label class="mb-row"><input type="checkbox" id="mb-p-${esc(id)}" data-ch="mb-pick" value="${esc(id)}" ${pick.has(id) ? 'checked' : ''}>${avatar(p)}
+        <span class="mb-k"><b>${esc(p.name)}</b><span class="xs muted one">${wait ? `${icon('send', 12)} приглашение отправлено` : `${p.nick ? `@${esc(p.nick)}` : ''}${p.title && p.title !== 'участник' ? ` · ${esc(p.title)}` : ''}`}</span></span></label>
+      ${wait ? `<button class="btn sm ghost" type="button" data-act="invite-revoke" data-id="${esc(id)}" aria-label="Отозвать приглашение для ${esc(p.name)}">Отозвать</button>` : ''}</li>`; }).join('')}</ul>
+    <label class="mb-dm small"><input type="checkbox" id="mb-dm" data-ch="mb-dm" ${ui.mbDm ? 'checked' : ''}> ${icon('chat', 15)} Сообщить в личных сообщениях</label>
+    <div class="mb-acts">
+      <button class="btn${own ? '' : ' primary'}" type="button" data-act="members-invite">${icon('send', 16)} Пригласить${pick.size ? ` · ${pick.size}` : ''}</button>
+      ${own ? `<button class="btn primary" type="button" data-act="members-add">${icon('plus', 16)} Добавить сразу${pick.size ? ` · ${pick.size}` : ''}</button>` : ''}
+    </div>
+    <p class="xs muted">Приглашённый сам решает, принять ли: приглашение появится у него на главной${ui.mbDm ? ' и придёт сообщением' : ''}. ${own ? 'Добавленный сразу становится участником без подтверждения.' : 'Добавить сразу может только автор доски.'}</p>`;
 }
 function profileHTML() {
   const me = person(S.meId) || {}, pr = ui.profile;
@@ -1937,6 +1982,14 @@ function meterHTML() {
   return `<div><b class="num" data-v="${n}" data-sp="${sp}">${fmtNum(n)}</b><span>${ballov(n)}${S.disk?.[sp] ? `<span class="disk"> · ${esc(S.disk[sp])}</span>` : ''}</span></div><span class="ray" title="Баллы режима — ваш KPI: начисляются за закрытые карточки и пункты чек-листа">${icon('bolt', 17)}</span>`;
 }
 function missingPage() {
+  const id = route().boardId, d = session && id && !boardById(id) ? team.dir[id] : null;
+  if (d && d.is_member) { setTimeout(teamSync, 0); return `<main id="main" tabindex="-1" class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
+    <div class="glass" style="padding:28px"><h1 class="h1">${esc(d.title || 'Доска')}</h1><p class="muted" style="margin-top:8px">Загружаем доску…</p></div></main>`; }
+  if (d && d.private) return `<main id="main" tabindex="-1" class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
+    <div class="glass" style="padding:28px"><h1 class="h1"><span class="lock">${icon('lock', 22)}</span>${esc(d.title || 'Без названия')}</h1>
+    <p class="muted" style="margin-top:8px">${d.invited_by ? `Приватная доска. Приглашение от ${esc(person(`u-${d.invited_by}`)?.name || 'участника')}: примите его, чтобы открыть доску.` : 'Приватная доска: открыть её можно только по приглашению участника.'}</p>
+    <div class="mb-acts" style="margin-top:20px">${d.invited_by ? `<button class="btn primary" type="button" data-act="board-accept" data-id="${esc(d.id)}">Принять приглашение</button><button class="btn ghost" type="button" data-act="board-decline" data-id="${esc(d.id)}">Отклонить</button>` : ''}
+    <a class="btn" href="#/">${icon('back')} К доскам</a></div></div></main>`;
   return `<main id="main" tabindex="-1" class="page" data-enter="p:missing" style="max-width:560px;padding-top:80px">
     <div class="glass" style="padding:28px"><h1 class="h1">Этой доски нет</h1>
     <p class="muted" style="margin-top:8px">Она в архиве или ссылка не та.</p>
@@ -2468,7 +2521,7 @@ const CLICK = {
   'pf-pw-toggle': (el, e) => { e?.preventDefault(); ui.profile.pwOpen = !ui.profile.pwOpen; ui.profile.pwErr = ''; render(); if (ui.profile.pwOpen) document.getElementById('pf-pw0')?.focus(); },
   'sign-out': async () => { if (await confirmBox(`Выйти из аккаунта @${session.nick}?`, 'Выйти')) { ui.profile = null; signOut(); } },
   space: (el) => { commit(() => A.setSpace(el.dataset.id)); if (!route().home) go('#/'); },
-  members: () => { ui.members = true; render(); document.querySelector('.members')?.focus(); },
+  members: () => { ui.members = true; ui.mbPick = new Set(); render(); document.querySelector('.members')?.focus(); },
   'members-close': () => { leave('.members, .scrim[data-enter="mb-scrim"]', 200); ui.members = false; render(); document.querySelector('[data-act=members]')?.focus({ preventScroll: true }); },
   'board-join': () => boardRpc('join_board', { bid: ctx.b.id }, 'Вы теперь участник доски'),
   'board-accept': async (el) => { if (await boardRpc('join_board', { bid: el.dataset.id }, 'Приглашение принято') && boardById(el.dataset.id)) go(href(el.dataset.id)); },
@@ -2482,6 +2535,12 @@ const CLICK = {
   'member-remove': async (el) => {
     const p = person(`u-${el.dataset.id}`);
     if (await confirmBox(`Убрать ${p ? p.name : 'участника'} из доски?`, 'Убрать')) boardRpc('leave_board', { bid: ctx.b.id, uid: el.dataset.id }, 'Участник убран');
+  },
+  'members-invite': () => membersBatch('invite'),
+  'members-add': () => membersBatch('add'),
+  'invite-revoke': async (el) => {
+    const p = person(`u-${el.dataset.id}`);
+    if (await boardRpc(null, { bid: ctx.b.id, uid: el.dataset.id }, `Приглашение отозвано${p ? `: ${p.name}` : ''}`)) ui.mbPick.delete(el.dataset.id);
   },
   'board-private': (el) => boardRpc('set_board_private', { bid: ctx.b.id, val: el.checked }, el.checked ? 'Доска стала приватной' : 'Доска открыта для всего бюро'),
   'restore-board': (el) => commit(() => A.archiveBoard(boardById(el.dataset.id), false)),
@@ -2617,7 +2676,6 @@ const SUBMIT = {
     document.querySelector('[data-act=board-edit]')?.focus({ preventScroll: true });
   },
   'new-board': (f) => { const id = commit(() => A.addBoard(f.title.value, 'board', !!f.priv?.checked)); go(href(id)); },
-  'member-invite': (f) => { const who = f.who.value; if (who) boardRpc('invite_to_board', { bid: ctx.b.id, uid: who }, `Приглашение отправлено: ${person(`u-${who}`)?.name || 'участник'}`); },
   'add-column': (f) => commit(() => A.addColumn(ctx.b, f.title.value), 'view'),
   'add-check': (f) => commit(() => { A.addCheck(curCard(), f.v.value); touch(ctx.b); }),
   'add-note': (f) => commit(() => { A.addNote(curCard(), f.v.value); touch(ctx.b); }),
@@ -2631,7 +2689,7 @@ document.addEventListener('touchstart', () => {}, { passive: true }); // вкл�
 document.addEventListener('click', (e) => {
   if (Date.now() - lastDragEnd < 80) { e.preventDefault(); e.stopPropagation(); return; }
   const a = e.target.closest('a[href^="#"]');
-  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); go(a.getAttribute('href')); return; }
+  if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (a.closest('.chat') && chat.open) CLICK['chat-close'](); go(a.getAttribute('href')); return; }
   // Отправку форм ведём сами: в песочнице без allow-forms браузер её блокирует
   const sub = e.target.closest('button[type=submit]');
   if (sub && sub.form?.dataset.form) { e.preventDefault(); if (!sub.disabled) runSubmit(sub.form); return; }
@@ -2669,6 +2727,8 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.ch === 'f-who') { ui.f.who = t.value; refresh('view'); return; }
+  if (t.dataset.ch === 'mb-pick') { t.checked ? ui.mbPick.add(t.value) : ui.mbPick.delete(t.value); render(); return; }
+  if (t.dataset.ch === 'mb-dm') { ui.mbDm = t.checked; render(); return; }
   if (t.dataset.ch?.startsWith('pc-')) { pcChange(t); return; }
   if (t.dataset.check) { commit(() => A.toggleCheck(curCard(), t.dataset.check)); return; }
   const k = t.dataset.field; if (!k || k === 'title' || k === 'body') return;
