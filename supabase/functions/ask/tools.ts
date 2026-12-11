@@ -44,6 +44,22 @@ export const TOOLS = [
     } },
   },
   {
+    type: 'function', name: 'propose_cards',
+    description: 'Предложить новые карточки на открытой доске (например, из надиктованного текста). Карточки НЕ создаются: пользователь увидит список и сам нажмёт «Добавить». Вызывай один раз со всеми карточками. Даты — только если они есть в тексте или однозначно из него следуют; иначе не указывай.',
+    parameters: { type: 'object', properties: {
+      cards: { type: 'array', minItems: 1, maxItems: 30, description: 'Карточки по порядку', items: { type: 'object', properties: {
+        title: { type: 'string', description: 'Коротко, с глагола: «Запросить ТУ на сети», до 120 символов' },
+        body: { type: 'string', description: 'Подробности из текста: кто, что, условия, договорённости. Можно пусто' },
+        column: { type: 'string', description: 'Название колонки доски; по умолчанию первая' },
+        assignee: { type: 'string', description: 'Имя или ник ответственного, только если назван в тексте' },
+        start: { type: 'string', description: 'Дата начала YYYY-MM-DD' },
+        due: { type: 'string', description: 'Срок YYYY-MM-DD' },
+        priority: { type: 'string', enum: ['low', 'normal', 'high', 'critical'] },
+        checklist: { type: 'array', maxItems: 20, items: { type: 'string' }, description: 'Подшаги задачи, если в тексте есть перечень' },
+      }, required: ['title'] } },
+    }, required: ['cards'] },
+  },
+  {
     type: 'function', name: 'search_site',
     description: 'Поиск по справке о приложении regime: что умеет каждая функция, правила баллов KPI, как работает общее бюро, календарь, профиль, сообщения, гостевой режим.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: 'Что искать, 2–200 символов' } }, required: ['query'] },
@@ -215,6 +231,54 @@ const SITE_DOCS = [
   { title: 'Профиль и вход', path: '/', text: 'Вход по нику и паролю. Профиль (аватар справа вверху): имя и должность видят все участники, смена пароля с проверкой текущего, выход. Ник — это логин, он не меняется. Без входа данные хранятся только на этом устройстве.' },
   { title: 'Оформление и настройки', path: '/', text: 'Меню → «Настройки»: две темы — «Ночное стекло» (тёмная) и «Мягкая» (светлая).' },
 ];
+/* ───────── предложение карточек (ничего не записывает) ───────── */
+const validDate = (v: unknown, name: string, warn: string[]) => {
+  if (v === undefined || v === null || v === '') return null;
+  const s = String(v).trim(), m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  if (!m || !d || d.getUTCMonth() !== +m[2] - 1 || +m[1] < 2020 || +m[1] > 2035) { warn.push(`${name}: дата «${clip(s, 20)}» не распознана — не указана`); return null; }
+  return s;
+};
+async function propose_cards(args: Record<string, unknown>, ctx: Ctx) {
+  const ws = await workspace(ctx);
+  const bm = (ctx.path || '').match(/^\/b\/([^/?#]+)/);
+  if (!bm) throw new Error('доска не открыта: предлагать карточки можно только на странице доски');
+  const b = board(ws, decodeURIComponent(bm[1]));
+  if (b.archived) throw new Error('доска в архиве');
+  if (!Array.isArray(args.cards) || !args.cards.length) throw new Error('cards: нужен непустой список');
+  if (args.cards.length > 30) throw new Error('cards: не больше 30 за раз');
+  const cols = b.columns || [], warnings: string[] = [];
+  const findPerson = (q: string) => {
+    const t = q.toLowerCase().replace(/^@/, '');
+    const exact = ws.people.filter((p) => [p.name, p.nick].some((v) => v && v.toLowerCase() === t));
+    const part = exact.length ? exact : ws.people.filter((p) => [p.name, p.nick].some((v) => v && v.toLowerCase().split(/\s+/).some((w) => w.startsWith(t.slice(0, Math.max(3, t.length - 2))))));
+    return part.length === 1 ? part[0] : null;
+  };
+  const cards = (args.cards as unknown[]).map((raw, i) => {
+    const x = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const n = `карточка ${i + 1}`;
+    const title = str(x.title, 1, 200, `${n}: title`);
+    const body = typeof x.body === 'string' ? x.body.trim().slice(0, 2000) : '';
+    let column_id: string | null = null, column: string | null = null;
+    if (typeof x.column === 'string' && x.column.trim()) {
+      const c = cols.find((k) => k.title.toLowerCase() === x.column!.toString().trim().toLowerCase() || k.id === x.column);
+      if (c) { column_id = c.id; column = c.title; } else warnings.push(`${n}: колонки «${clip(String(x.column), 40)}» нет — будет первая`);
+    }
+    let assignee_id: string | null = null, assignee: string | null = null;
+    if (typeof x.assignee === 'string' && x.assignee.trim()) {
+      const p = findPerson(x.assignee.trim());
+      if (p) { assignee_id = p.id; assignee = p.name; } else warnings.push(`${n}: участник «${clip(x.assignee, 40)}» не найден — без ответственного`);
+    }
+    let start = validDate(x.start, `${n}: начало`, warnings), due = validDate(x.due, `${n}: срок`, warnings);
+    if (start && due && start > due) { warnings.push(`${n}: начало позже срока — начало убрано`); start = null; }
+    const priority = ['low', 'normal', 'high', 'critical'].includes(String(x.priority)) ? String(x.priority) : 'normal';
+    const checklist = Array.isArray(x.checklist) ? x.checklist.filter((t) => typeof t === 'string' && t.trim()).slice(0, 20).map((t) => (t as string).trim().slice(0, 200)) : [];
+    return { title, body, column_id, column, assignee_id, assignee, start, due, priority, checklist };
+  });
+  return { board_id: b.id, board: b.title, count: cards.length, cards, warnings,
+    note: 'Карточки ещё не созданы. Пользователь видит список и сам нажимает «Добавить».' };
+}
+
 async function search_site(args: Record<string, unknown>) {
   const q = str(args.query, 2, 200, 'query'), ws_ = words(q);
   const res = SITE_DOCS.map((d) => ({ d, s: ws_.reduce((a, w) => a + (d.title.toLowerCase().includes(w) ? 3 : 0) + (d.text.toLowerCase().includes(w) ? 1 : 0), 0) }))
@@ -222,7 +286,7 @@ async function search_site(args: Record<string, unknown>) {
   return { query: q, results: res.length ? res : SITE_DOCS.map((d) => ({ title: d.title, path: d.path })) };
 }
 
-const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: Ctx) => Promise<unknown>> = { search_project, query_database, get_page_content, search_site };
+const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: Ctx) => Promise<unknown>> = { search_project, query_database, get_page_content, search_site, propose_cards };
 
 /** Выполнить вызов модели. Никогда не бросает: ошибка возвращается как { error } — модель сможет на неё ответить. */
 export async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<{ ok: boolean; output: unknown }> {

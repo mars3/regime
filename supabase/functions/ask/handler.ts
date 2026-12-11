@@ -14,7 +14,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 function readBody(b: unknown) {
   const o = (b && typeof b === 'object' ? b : {}) as Record<string, unknown>;
   const message = typeof o.message === 'string' ? o.message.trim() : '';
-  if (message.length < 1 || message.length > 2000) throw new Error('message: от 1 до 2000 символов');
+  if (message.length < 1 || message.length > 6000) throw new Error('message: от 1 до 6000 символов');
   const history = Array.isArray(o.history) ? o.history : [];
   if (history.length > 20) throw new Error('history: не больше 20 сообщений');
   const turns = history.map((m) => {
@@ -94,6 +94,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
             const entry = { name: call.name, args: call.arguments, ok: r.ok, ms: Date.now() - t0, ...(r.ok ? {} : { error: (r.output as { error: string }).error }) };
             toolLog.push(entry); console.log(JSON.stringify({ ask: logId, user: user.id, tool: entry }));
             send('tool_result', { name: call.name, ok: r.ok });
+            if (call.name === 'propose_cards' && r.ok) send('proposal', r.output); // список карточек — в браузер, на подтверждение
             input.push({ type: 'function_call', call_id: call.call_id, name: call.name, arguments: call.arguments });
             input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(r.output).slice(0, 60_000) });
           }
