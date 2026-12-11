@@ -913,7 +913,23 @@ function persist() {
   try { store.set(localKey(), JSON.stringify({ state: S, version: 0, changedAt: rec.changedAt, syncedAt: rec.syncedAt })); }
   catch { toast('Не удалось сохранить: хранилище браузера переполнено'); }
 }
-function save() { rec.changedAt = Date.now(); if (!saveTimer) saveTimer = setTimeout(persist, 200); push(); }
+// Черновик новой карточки: живёт вне доски, пока его не изменили или не нажали «Сохранить».
+// Закрыли нетронутым — исчезает бесследно: ни на доске, ни на сервере.
+let draft = null; // { bid, card, snap }
+const draftSnap = (c) => JSON.stringify({ ...c, touched: 0, order: 0 });
+const isDraft = (c) => !!draft && draft.card === c;
+function findCard(b, id) {
+  return b.cards.find((x) => x.id === id) || (draft && draft.bid === b.id && draft.card.id === id ? draft.card : undefined);
+}
+function keepDraft(force) {
+  if (!draft) return false;
+  const b = boardById(draft.bid); if (!b) { draft = null; return false; }
+  if (!force && draftSnap(draft.card) === draft.snap) return false;
+  const c = draft.card; draft = null;
+  c.order = colCards(b.cards, c.columnId).length; c.touched = Date.now();
+  b.cards.push(c); touch(b); return true;
+}
+function save() { keepDraft(); rec.changedAt = Date.now(); if (!saveTimer) saveTimer = setTimeout(persist, 200); push(); }
 const flush = () => { if (saveTimer) persist(); if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; pushNow(true); } };
 addEventListener('pagehide', flush);
 addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) { pull(); chatPoll(); teamLoop(); } });
@@ -1543,20 +1559,23 @@ const A = {
     colCards(b.cards, cid).forEach((c, i) => { c.columnId = target.id; c.order = start + i; });
     touch(b);
   },
-  addCard(b, colId) {
+  // Новая карточка-черновик: на доску не попадает, пока в ней ничего не изменили (см. keepDraft)
+  makeCard(b, colId) {
     const col = b.columns.find((c) => c.id === colId) || sortedCols(b).find((c) => !c.collapsed) || b.columns[0];
     if (!col) return null;
-    const n = colCards(b.cards, col.id).length, id = uid('k');
-    b.cards.push({
-      id, columnId: col.id, title: 'Новая карточка', body: '', assigneeId: null, start: null, due: null, done: false,
+    const n = colCards(b.cards, col.id).length;
+    return {
+      id: uid('k'), columnId: col.id, title: 'Новая карточка', body: '', assigneeId: null, start: null, due: null, done: false,
       priority: 'normal', labelIds: [], checks: [], notes: [], links: [], hidden: false, order: n,
       x: 80 + (n % 5) * 40, y: 80 + (n % 4) * 36, touched: Date.now(),
-    });
-    touch(b); return id;
+    };
   },
+  addCard(b, colId) { const c = A.makeCard(b, colId); if (!c) return null; b.cards.push(c); touch(b); return c.id; },
   updateCard(b, id, patch) {
-    const c = b.cards.find((x) => x.id === id); if (!c) return;
-    if (patch.columnId && patch.columnId !== c.columnId) A.moveCard(b, id, patch.columnId, null);
+    const c = findCard(b, id); if (!c) return;
+    if (patch.columnId && patch.columnId !== c.columnId) {
+      if (isDraft(c)) { c.columnId = patch.columnId; c.order = colCards(b.cards, c.columnId).length; } else A.moveCard(b, id, patch.columnId, null);
+    }
     delete patch.columnId;
     if ('done' in patch && !!patch.done !== !!c.done) Object.assign(patch, patch.done ? { doneAt: iso(), doneBy: S.meId } : { doneAt: null, doneBy: null });
     Object.assign(c, patch, { touched: Date.now() }); touch(b);
@@ -1638,15 +1657,16 @@ function renderUnsafe() {
   motionBefore();
   const focus = grabFocus(), scroll = grabScroll($app);
   const r = route();
-  if (ui.auth) { ctx = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
-  else if (r.prod) { ctx = null; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
-  else if (r.home) { ctx = null; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
+  if (ui.auth) { ctx = null; draft = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
+  else if (r.prod) { ctx = null; draft = null; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
+  else if (r.home) { ctx = null; draft = null; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
   else {
     if (ui.boardId !== r.boardId) resetBoardUi(r.boardId);
     const b = boardById(r.boardId);
-    if (!b || b.archived) { ctx = null; $app.innerHTML = topBar() + missingPage(); }
+    if (!b || b.archived) { ctx = null; draft = null; $app.innerHTML = topBar() + missingPage(); }
     else {
       ctx = { b, view: r.view, cardId: r.cardId };
+      if (draft && (draft.bid !== b.id || draft.card.id !== r.cardId)) draft = null; // закрыли нетронутым
       $app.innerHTML = topBar() + boardPage();
       document.title = `${b.title} · regime`;
     }
@@ -2442,8 +2462,8 @@ async function ask(q) {
 /* — Card sheet — */
 function sheetHTML() {
   const { b, cardId } = ctx;
-  const c = b.cards.find((x) => x.id === cardId && !(ui.f.guest && x.hidden));
-  if (!c) return '';
+  const c = findCard(b, cardId);
+  if (!c || (ui.f.guest && c.hidden)) return '';
   const L = readOnly(), dis = L ? 'disabled' : '';
   const who = boardPeople(b), cur = person(c.assigneeId);
   if (cur && !who.includes(cur)) who.push(cur); // назначенный раньше, но уже не участник — оставляем видимым
@@ -2452,7 +2472,8 @@ function sheetHTML() {
   return `<div class="scrim" data-act="close-card" data-enter="sheet-scrim"></div>
   <div class="sheet glass" data-enter="sheet" role="dialog" aria-modal="true" aria-label="Карточка: ${esc(c.title)}" tabindex="-1">
     <div class="sheet-top"><span class="badge col-badge" title="${esc(col?.title)}">${esc(col?.title)}</span>${c.hidden ? `<span class="badge">${icon('eyeoff', 12)} скрыта</span>` : ''}
-      <button class="btn ghost icon" style="margin-left:auto" type="button" data-act="close-card" aria-label="Закрыть карточку">${icon('close')}</button></div>
+      ${L ? '' : `<button class="btn primary sm" style="margin-left:auto" type="button" data-act="save-card" id="cf-save">${icon('check', 15)} Сохранить</button>`}
+      <button class="btn ghost icon" ${L ? 'style="margin-left:auto"' : ''} type="button" data-act="close-card" aria-label="Закрыть карточку">${icon('close')}</button></div>
     <div class="sheet-body" data-scroll="sheet">
       <textarea class="field title" id="cf-title" data-field="title" rows="1" ${dis} aria-label="Название" maxlength="200" enterkeyhint="done">${esc(c.title)}</textarea>
       <div class="grid2">
@@ -2497,7 +2518,7 @@ function sheetHTML() {
 }
 
 /* ═════════════ Actions ═════════════ */
-const curCard = () => ctx && ctx.b.cards.find((c) => c.id === ctx.cardId);
+const curCard = () => ctx && findCard(ctx.b, ctx.cardId);
 const setView = (v, c = ctx.cardId) => go(href(ctx.b.id, v, c), true);
 const openCard = (id) => setView(ctx.view, id);
 function exportJSON() {
@@ -2507,8 +2528,9 @@ function exportJSON() {
 }
 function newCard(colId) {
   if (!ctx || readOnly()) return;
-  const id = commit(() => A.addCard(ctx.b, colId), 'view');
-  if (id) { openCard(id); const t = document.getElementById('cf-title'); t?.focus(); t?.select(); }
+  const c = A.makeCard(ctx.b, colId); if (!c) return;
+  draft = { bid: ctx.b.id, card: c, snap: draftSnap(c) };
+  openCard(c.id); const t = document.getElementById('cf-title'); t?.focus(); t?.select();
 }
 
 const CLICK = {
@@ -2611,7 +2633,11 @@ const CLICK = {
   label: (el) => { const c = curCard(), id = el.dataset.id; commit(() => A.updateCard(ctx.b, c.id, { labelIds: c.labelIds.includes(id) ? c.labelIds.filter((x) => x !== id) : [...c.labelIds, id] })); },
   'check-del': (el, e) => { e.preventDefault(); commit(() => A.removeCheck(curCard(), el.dataset.id)); },
   unlink: (el) => commit(() => A.removeLink(curCard(), el.dataset.id)),
-  'remove-card': async () => { const c = curCard(); if (await confirmBox(`Убрать карточку «${c.title}» с доски?`)) { commit(() => A.removeCard(ctx.b, c.id)); setView(ctx.view, ''); toast('Карточка убрана'); } },
+  'save-card': () => {
+    const fresh = keepDraft(true); save(); flush();
+    CLICK['close-card'](); toast(fresh ? 'Карточка сохранена' : 'Изменения сохранены');
+  },
+  'remove-card': async () => { const c = curCard(); if (isDraft(c)) { draft = null; CLICK['close-card'](); return; } if (await confirmBox(`Убрать карточку «${c.title}» с доски?`)) { commit(() => A.removeCard(ctx.b, c.id)); setView(ctx.view, ''); toast('Карточка убрана'); } },
 };
 const SUBMIT = {
   auth: async (f) => {
