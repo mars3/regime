@@ -19,6 +19,23 @@ module.exports = function fake() {
       const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
       const send = (body, status = 200) => route.fulfill({ status, headers: H, body: body === undefined ? '' : JSON.stringify(body) });
       if (m === 'OPTIONS') return send(undefined, 204);
+      if (path.includes('/storage/v1/object/')) { // Storage: корзина card-images, права как в миграции (упрощённо)
+        db.files = db.files || new Map(); db.storeLog = db.storeLog || [];
+        const key = decodeURIComponent(path.replace(/^.*\/storage\/v1\/object\/(authenticated\/)?card-images\//, ''));
+        const auth = req.headers()['authorization'];
+        db.storeLog.push([m, key, uid, auth]);
+        if (auth !== 'Bearer tok-' + uid) return send({ statusCode: '403', error: 'Unauthorized' }, 403);
+        const [kind, owner] = key.split('/');
+        const mine = (kind === 'u' && owner === uid) || (kind === 'b' && (!db.storeDeny || !db.storeDeny.has(owner)));
+        if (m === 'POST') {
+          if (!mine || !/\.(webp|jpg)$/.test(key)) return send({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, 400);
+          if (db.files.has(key)) return send({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, 400);
+          const buf = req.postDataBuffer(); if (buf.length > 2097152) return send({ statusCode: '413', error: 'Payload too large' }, 413);
+          db.files.set(key, { buf, type: req.headers()['content-type'], uid }); return send({ Key: 'card-images/' + key });
+        }
+        if (m === 'GET') { const f = db.files.get(key); if (!f) return send({ statusCode: '404', error: 'not_found' }, 400); return route.fulfill({ status: 200, headers: { ...H, 'content-type': f.type }, body: f.buf }); }
+        if (m === 'DELETE') { if (mine) db.files.delete(key); return send({}); }
+      }
       const body = req.postData() ? JSON.parse(req.postData()) : null, q = Object.fromEntries(u.searchParams);
       if (path.endsWith('/client_errors')) { db.errors = db.errors || []; db.errors.push({ uid, auth: req.headers()['authorization'], prefer: req.headers()['prefer'], ...body }); return send(undefined, 201); }
       if (path.endsWith('/rpc/register')) return send({ nick });
