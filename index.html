@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-81G67f59DXP/8KInD3Ao+J0O4UrHVwukqDTFRPiJ7FQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-4swtWN4bYmBEi8BnJfzeIrLat03zEj+RUnx3LQzkqhk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2833,6 +2833,10 @@ async function stor(method, path, body, type) {
   if (res.status === 401 || (res.status === 400 && method !== 'POST' && /jwt|exp/i.test(await res.clone().text()))) { await refreshSession(); res = await send(); }
   return res;
 }
+/* Сбои с фото — в общий журнал ошибок (client_errors). Без имён файлов, путей и идентификаторов:
+   только что не удалось, код ответа и короткое пояснение сервера — так одинаковые сбои склеиваются. */
+const srvMsg = (t) => { try { const j = JSON.parse(t); return String(j.message || j.error || '').slice(0, 160); } catch { return String(t || '').slice(0, 160); } };
+const imgLog = (what, err) => logError(err && err.stack ? err : null, `Фото: ${what}`);
 const imgOf = (bid, cid, iid) => { const b = boardById(bid), c = b && findCard(b, cid); return { b, c, im: c?.images?.find((x) => x.id === iid) }; };
 async function imgUpload(bid, cid, iid) {
   if (!session || !navigator.onLine || imgUp.has(iid) || imgFailed.has(iid)) return;
@@ -2845,6 +2849,7 @@ async function imgUpload(bid, cid, iid) {
     if (!res.ok) {
       const t = await res.text();
       if (!/Duplicate|already exists|"409"/i.test(t)) { // повторная загрузка того же файла — не ошибка
+        imgLog(`загрузка не удалась (${res.status}${isTeam(b) ? ', общая доска' : ', личная доска'}): ${srvMsg(t)}`);
         if (res.status === 403 || res.status === 413 || res.status === 400) {
           imgFailed.add(iid);
           toast(res.status === 413 ? 'Изображение не загружено: файл слишком большой' : 'Изображение не загружено на сервер: нет прав на доску или исчерпан лимит в 500 изображений');
@@ -2856,7 +2861,9 @@ async function imgUpload(bid, cid, iid) {
     if (!now.im) { stor('DELETE', path).catch(() => {}); return; } // пока грузили, изображение или карточку удалили
     now.im.path = path; touch(now.b); save();
     document.querySelector(`.imgs li[data-i="${CSS.escape(iid)}"] .up`)?.remove();
-  } catch { /* нет сети — повторим позже */ } finally { imgUp.delete(iid); }
+  } catch (e) { // нет сети — повторим позже; сбой при живой сети (таймаут, обрыв) записываем
+    if (navigator.onLine) imgLog(`загрузка прервалась: ${e?.name || 'ошибка'} ${e?.message || ''}`.trim(), e);
+  } finally { imgUp.delete(iid); }
 }
 function imgRetry() {
   if (!session) return;
@@ -2870,8 +2877,9 @@ function imgSrc(im) {
     imgLoading.set(im.id, (async () => {
       let blob = await imgGet(im.id);
       if (!blob && im.path && session) {
-        const res = await stor('GET', im.path).catch(() => null);
+        const res = await stor('GET', im.path).catch((e) => { if (navigator.onLine) imgLog(`скачивание прервалось: ${e?.name || 'ошибка'}`, e); return null; });
         if (res?.ok) { blob = await res.blob(); imgPut(im.id, blob); }
+        else if (res) imgLog(`скачивание не удалось (${res.status}): ${srvMsg(await res.text().catch(() => ''))}`);
       }
       if (!blob) return null;
       const u = URL.createObjectURL(blob); imgUrls.set(im.id, u); return u;
@@ -2912,7 +2920,9 @@ async function imgAttach(list) {
     for (const f of files.slice(0, room)) {
       if (f.size > IMG.MAX_IN) { toast(`«${f.name}» больше 30 МБ — не прикреплено`); continue; }
       let out;
-      try { out = await compressImage(f); } catch { toast(`Не удалось открыть «${f.name || 'изображение'}»: формат не поддерживается браузером`); continue; }
+      try { out = await compressImage(f); } catch (e) {
+        imgLog(`не удалось сжать: ${f.type || 'тип не указан'}, ${(f.size / 1e6).toFixed(1)} МБ — ${e?.name || 'ошибка'}: ${String(e?.message || '').slice(0, 120)}`, e);
+        toast(`Не удалось открыть «${f.name || 'изображение'}»: формат не поддерживается браузером`); continue; }
       const im = { id: uid('i'), path: null, w: out.w, h: out.h, size: out.blob.size, type: out.blob.type };
       await imgPut(im.id, out.blob); imgUrls.set(im.id, URL.createObjectURL(out.blob));
       const { b, c } = imgOf(bid, cid, ''); if (!c) { imgDel(im.id); return; } // карточку закрыли без сохранения или удалили

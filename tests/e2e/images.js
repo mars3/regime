@@ -98,6 +98,23 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   ok(c.images.length === 3 && c.images[2].path === null, 'denied: image stays local, path null');
   ok(/лимит/.test(await p.locator('.toast').last().textContent()), 'denied: explained in a toast');
   fake.db.storeDeny = null;
+  const elog = () => (fake.db.errors || []).filter((e) => /^Фото:/.test(e.message)).map((e) => e.message);
+  ok(elog().length === 1 && /^Фото: загрузка не удалась \(400, общая доска\): new row violates/.test(elog()[0]), 'denied upload logged: ' + elog().join(' | '));
+  ok(!/deny\.png|\bi-[a-z0-9]{6}|b-[a-z0-9]{6}/.test(elog().join()), 'no file names or ids in the log');
+
+  // 8б. Файл, который браузер не может открыть
+  await attach('bad.png', Buffer.from('это не картинка'), 'image/png'); await wait(p, 800);
+  ok((await card()).images.length === 3, 'broken file not attached');
+  ok(elog().some((m) => /^Фото: не удалось сжать: image\/png, 0\.0 МБ/.test(m)), 'broken file logged: ' + elog().slice(-1));
+  ok(!elog().some((m) => /bad\.png/.test(m)), 'file name not logged');
+
+  // 8в. Файла нет на сервере
+  const p0 = (await card()).images[0].path, keep = fake.db.files.get(p0); fake.db.files.delete(p0);
+  await p.evaluate(() => { imgReset(); render(); }); await wait(p, 1000);
+  ok(elog().some((m) => /^Фото: скачивание не удалось \(400\)/.test(m)), 'missing file logged: ' + elog().slice(-1));
+  ok(await p.locator('.imgs li.gone').count() >= 1, 'missing file shown as "нет файла"');
+  fake.db.files.set(p0, keep);
+  ok(new Set(elog()).size === elog().length, 'each failure logged once');
 
   // 9. Лимит 10 на карточку
   await p.evaluate(() => { const c = curCard(); while (c.images.length < 10) c.images.push({ ...c.images[0], id: uid('i') }); render(); });
