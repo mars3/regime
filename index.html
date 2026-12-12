@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-QQ8iDchrMXQv3vr+u+pgMc1Ohr3LqfkkFAXkwrsulNw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-Rt1XSKCVsMq+lehmHCuOLRw+GO4VakV7GhjtQuLTmPY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1778,6 +1778,21 @@ function report(err) {
   const msg = err && (err.message || err.reason?.message || String(err.reason || err));
   console.error('[regime]', err?.error || err?.reason || err);
   try { toast(`Ошибка: ${msg}`); } catch { /* ignore */ }
+  logError(err, msg);
+}
+/* Журнал ошибок в Supabase (таблица client_errors): только у вошедших, не больше 5 разных ошибок за открытие страницы.
+   Уходят текст ошибки, стек, путь страницы без параметров и браузер — без содержимого досок. */
+const errSent = new Set();
+function logError(err, msg) {
+  try {
+    const e = err?.error || err?.reason || err, text = String(msg || 'unknown').slice(0, 500);
+    if (!session || !SB_URL || !navigator.onLine || errSent.size >= 5 || errSent.has(text)) return;
+    errSent.add(text);
+    fetch(`${SB_URL}/rest/v1/client_errors`, { method: 'POST', keepalive: true,
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ message: text, stack: typeof e?.stack === 'string' ? e.stack.slice(0, 4000) : null,
+        path: (location.hash || '#/').split('?')[0].slice(0, 200), ua: navigator.userAgent.slice(0, 300) }) }).catch(() => {});
+  } catch { /* журнал не должен ронять приложение */ }
 }
 addEventListener('error', (e) => report(e.error || e));
 addEventListener('unhandledrejection', (e) => report(e.reason || e));
