@@ -66,7 +66,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
       // deno-lint-ignore no-explicit-any
       const input: any[] = [
-        { role: 'system', content: `${SYSTEM_PROMPT}\n\n${BRIEF_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}` },
+        { role: 'system', content: `${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
         ...body.turns,
         { role: 'user', content: body.message },
       ];
