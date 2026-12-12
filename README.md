@@ -50,6 +50,8 @@ regime is a project board for an architecture studio: boards, cards, deadlines, 
 | `src/app.html` | исходник: разметка, стили Liquid Glass, весь JS |
 | `src/seed.json` | начальные данные: пусто, только «Вы» |
 | `tests/fixtures/demo.json` | пример бюро для тестов (`node tests/run.js` собирает с ним `tests/demo.html`) |
+| `tests/e2e/` | сценарии в браузере с подменным Supabase (`fake-supabase.js`): синхронизация и Realtime, участники, поиск, ИИ-карточки, журнал ошибок |
+| `tests/fn/` | проверки функции ИИ `ask` без сети (Node запускает её TypeScript с отбрасыванием типов) |
 | `src/fonts/` | шрифт интерфейса (встраивается в `index.html`, работает без сети) |
 | `src/config.json` | адрес проекта Supabase и **публичный** ключ |
 | `build.py` | сборка `index.html` |
@@ -124,7 +126,8 @@ Workflow `Supabase migrations` применяет новые файлы из `su
 ```bash
 python3 build.py        # src/ → index.html
 npm ci && npx playwright install chromium
-npm test                # офлайн-проверки: доски, режимы, песочница
+npm test                # офлайн-проверки: доски, режимы, песочница, e2e с подменным Supabase, функция ИИ
+node tests/run.js realtime   # один тест по части имени
 npm run test:live       # плюс регистрация и вход на настоящем Supabase (создаёт аккаунты qa_*)
 ```
 
