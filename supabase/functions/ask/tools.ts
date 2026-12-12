@@ -4,7 +4,7 @@
 // Скрытые карточки («скрыть от гостя и от ИИ») в ответы инструментов не попадают никогда.
 import { calendarYear, PC_YEARS } from './calendar.ts';
 
-export type Ctx = { sbUrl: string; apikey: string; jwt: string; path: string; today: string; cache?: Promise<Workspace> };
+export type Ctx = { sbUrl: string; apikey: string; jwt: string; path: string; today: string; cache?: Promise<Workspace>; parts?: Map<string, Promise<Workspace>> };
 type Card = { id: string; title: string; body?: string; columnId?: string; assigneeId?: string | null; start?: string | null; due?: string | null; done?: boolean; doneAt?: string | null; priority?: string; hidden?: boolean; labelIds?: string[]; checks?: { text: string; done: boolean }[]; notes?: { text: string; authorId?: string; at?: number }[] };
 type Board = { id: string; title: string; blurb?: string; kind?: string; space?: string; archived?: boolean; columns?: { id: string; title: string }[]; labels?: { id: string; title?: string; name?: string }[]; cards?: Card[] };
 type Person = { id: string; name: string; title?: string; nick?: string };
@@ -72,25 +72,34 @@ async function rest(ctx: Ctx, path: string) {
   if (!r.ok) throw new Error(`database ${r.status}`);
   return r.json();
 }
-function workspace(ctx: Ctx): Promise<Workspace> {
-  return ctx.cache ??= (async () => {
-    const [team, state, profiles] = await Promise.all([
-      rest(ctx, 'team_boards?select=id,data'),
-      rest(ctx, 'user_state?select=state'),
-      rest(ctx, 'profiles?select=id,nick,name,title'),
-    ]);
-    const st = state?.[0]?.state || {};
-    const teamIds = new Set<string>((team || []).map((r: { id: string }) => r.id));
-    const boards: Board[] = [
-      ...(team || []).map((r: { id: string; data: Board }) => ({ ...r.data, id: r.id, space: 'team' })),
-      ...((st.boards || []) as Board[]).filter((b) => !teamIds.has(b.id) && b.space !== 'team'),
-    ];
-    const people = new Map<string, Person>();
-    for (const p of (st.people || []) as Person[]) people.set(p.id, p);
-    for (const p of profiles || []) people.set(`u-${p.id}`, { id: `u-${p.id}`, nick: p.nick, name: p.name || p.nick, title: p.title || 'участник' });
-    return { boards, files: (st.files || []) as FileRec[], people: [...people.values()] };
-  })();
+// Данные читаются по нужде: вопрос про одну доску загружает только её (плюс личное состояние и профили),
+// все общие доски — лишь для вопросов по всему бюро. В пределах одного запроса загруженное переиспользуется.
+function workspace(ctx: Ctx, only?: string[]): Promise<Workspace> {
+  if (ctx.cache || !only) return ctx.cache ??= load(ctx);
+  const key = [...new Set(only)].sort().join('\n');
+  ctx.parts ??= new Map();
+  if (!ctx.parts.has(key)) ctx.parts.set(key, load(ctx, [...new Set(only)]));
+  return ctx.parts.get(key)!;
 }
+async function load(ctx: Ctx, only?: string[]): Promise<Workspace> {
+  const ids = only ? `&id=in.(${only.map((id) => encodeURIComponent(JSON.stringify(id))).join(',')})` : '';
+  const [team, state, profiles] = await Promise.all([
+    only?.length === 0 ? [] : rest(ctx, `team_boards?select=id,data${ids}`),
+    rest(ctx, 'user_state?select=state'),
+    rest(ctx, 'profiles?select=id,nick,name,title'),
+  ]);
+  const st = state?.[0]?.state || {};
+  const teamIds = new Set<string>((team || []).map((r: { id: string }) => r.id));
+  const boards: Board[] = [
+    ...(team || []).map((r: { id: string; data: Board }) => ({ ...r.data, id: r.id, space: 'team' })),
+    ...((st.boards || []) as Board[]).filter((b) => !teamIds.has(b.id) && b.space !== 'team'),
+  ];
+  const people = new Map<string, Person>();
+  for (const p of (st.people || []) as Person[]) people.set(p.id, p);
+  for (const p of profiles || []) people.set(`u-${p.id}`, { id: `u-${p.id}`, nick: p.nick, name: p.name || p.nick, title: p.title || 'участник' });
+  return { boards, files: (st.files || []) as FileRec[], people: [...people.values()] };
+}
+const bidArg = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : str(v, 1, 120, 'board_id'));
 
 /* ───────── помощники ───────── */
 const str = (v: unknown, min: number, max: number, name: string) => {
@@ -143,8 +152,8 @@ function boardSummary(ws: Workspace, b: Board, today: string) {
 
 /* ───────── реализации ───────── */
 async function search_project(args: Record<string, unknown>, ctx: Ctx) {
-  const q = str(args.query, 2, 200, 'query'), limit = int(args.limit, 8, 20), ws = await workspace(ctx);
-  const only = optStr(args.board_id, 'board_id'), ws_ = words(q);
+  const q = str(args.query, 2, 200, 'query'), limit = int(args.limit, 8, 20), only = bidArg(args.board_id);
+  const ws = await workspace(ctx, only ? [only] : undefined), ws_ = words(q);
   if (!ws_.length) throw new Error('query: нет слов для поиска');
   const score = (title: string, text: string) => ws_.reduce((a, w) => a + (title.toLowerCase().includes(w) ? 3 : 0) + (text.toLowerCase().includes(w) ? 1 : 0), 0);
   const hits: { score: number; hit: Record<string, unknown> }[] = [];
@@ -168,7 +177,9 @@ async function search_project(args: Record<string, unknown>, ctx: Ctx) {
 
 async function query_database(args: Record<string, unknown>, ctx: Ctx) {
   const q = str(args.query, 1, 40, 'query'), p = (args.params && typeof args.params === 'object' ? args.params : {}) as Record<string, unknown>;
-  const ws = await workspace(ctx), today = ctx.today;
+  const today = ctx.today, bid = bidArg(p.board_id);
+  // list_boards и cards без board_id — по всему бюро; people — без досок; остальное — только нужная доска.
+  const ws = await workspace(ctx, q === 'people' ? [] : q === 'list_boards' || !bid ? undefined : [bid]);
   switch (q) {
     case 'list_boards':
       return { boards: ws.boards.filter((b) => p.include_archived || !b.archived).map((b) => ({ board_id: b.id, title: b.title, space: b.space === 'team' ? 'бюро' : 'личная', archived: !!b.archived, cards: visible(b).length, overdue: visible(b).filter((c) => isLate(c, today)).length })) };
@@ -204,10 +215,9 @@ async function query_database(args: Record<string, unknown>, ctx: Ctx) {
 
 async function get_page_content(args: Record<string, unknown>, ctx: Ctx) {
   const path = (optStr(args.path, 'path') ?? ctx.path ?? '/').replace(/^#/, '').split('?')[0] || '/';
-  const ws = await workspace(ctx);
-  if (path === '/' || path === '') return { page: 'Главная: доски', boards: ws.boards.filter((b) => !b.archived).map((b) => boardSummary(ws, b, ctx.today)) };
+  if (path === '/' || path === '') { const ws = await workspace(ctx); return { page: 'Главная: доски', boards: ws.boards.filter((b) => !b.archived).map((b) => boardSummary(ws, b, ctx.today)) }; }
   const bm = path.match(/^\/b\/([^/]+)$/);
-  if (bm) { const b = board(ws, decodeURIComponent(bm[1])); return { page: `Доска «${b.title}»`, ...boardSummary(ws, b, ctx.today), cards: visible(b).map((c) => cardBrief(ws, b, c, ctx.today)) }; }
+  if (bm) { const id = decodeURIComponent(bm[1]), ws = await workspace(ctx, [id]), b = board(ws, id); return { page: `Доска «${b.title}»`, ...boardSummary(ws, b, ctx.today), cards: visible(b).map((c) => cardBrief(ws, b, c, ctx.today)) }; }
   const pm = path.match(/^\/prod(?:\/(\d{4}))?\/?$/);
   if (pm) {
     const y = Number(pm[1] || ctx.today.slice(0, 4));
@@ -240,10 +250,9 @@ const validDate = (v: unknown, name: string, warn: string[]) => {
   return s;
 };
 async function propose_cards(args: Record<string, unknown>, ctx: Ctx) {
-  const ws = await workspace(ctx);
   const bm = (ctx.path || '').match(/^\/b\/([^/?#]+)/);
   if (!bm) throw new Error('доска не открыта: предлагать карточки можно только на странице доски');
-  const b = board(ws, decodeURIComponent(bm[1]));
+  const id = decodeURIComponent(bm[1]), ws = await workspace(ctx, [id]), b = board(ws, id);
   if (b.archived) throw new Error('доска в архиве');
   if (!Array.isArray(args.cards) || !args.cards.length) throw new Error('cards: нужен непустой список');
   if (args.cards.length > 30) throw new Error('cards: не больше 30 за раз');
