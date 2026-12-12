@@ -3,8 +3,9 @@
 // пользователь (и ИИ от его имени) видит только свои личные доски, общие доски бюро и профили участников.
 // Скрытые карточки («скрыть от гостя и от ИИ») в ответы инструментов не попадают никогда.
 import { calendarYear, PC_YEARS } from './calendar.ts';
+import { readWebPage, webSearch, type WebEnv } from './web.ts';
 
-export type Ctx = { sbUrl: string; apikey: string; jwt: string; path: string; today: string; cache?: Promise<Workspace>; parts?: Map<string, Promise<Workspace>> };
+export type Ctx = { sbUrl: string; apikey: string; jwt: string; path: string; today: string; web?: WebEnv; cache?: Promise<Workspace>; parts?: Map<string, Promise<Workspace>> };
 type Card = { id: string; title: string; body?: string; columnId?: string; assigneeId?: string | null; start?: string | null; due?: string | null; done?: boolean; doneAt?: string | null; priority?: string; hidden?: boolean; labelIds?: string[]; checks?: { text: string; done: boolean }[]; notes?: { text: string; authorId?: string; at?: number }[] };
 type Board = { id: string; title: string; blurb?: string; kind?: string; space?: string; archived?: boolean; columns?: { id: string; title: string }[]; labels?: { id: string; title?: string; name?: string }[]; cards?: Card[] };
 type Person = { id: string; name: string; title?: string; nick?: string };
@@ -236,6 +237,7 @@ const SITE_DOCS = [
   { title: 'Баллы и рейтинг (KPI)', path: '/', text: 'Карточка закрыта в срок — 10/20/35/50 баллов по приоритету (низкий → критический), с опозданием — вдвое меньше; пункт чек-листа — 2 балла. Баллы получает ответственный, если его нет — тот, кто закрыл. Сняли отметку — баллы ушли.' },
   { title: 'Скрытые карточки и гостевой режим', path: '/', text: 'Карточку можно скрыть от гостя и от ИИ. Кнопка «Как гость» показывает доску глазами гостя: скрытые карточки не видны, править нельзя. ИИ скрытые карточки не получает.' },
   { title: 'Спросить и файлы', path: '/', text: 'Кнопки «Спросить» и «Файлы» в панели фильтров доски открывают окно: вопросы к ИИ о проекте и список файлов доски.' },
+  { title: 'Советник', path: '/', text: 'Кнопка «Советник» на главной, рядом с производственным календарём, открывает ИИ-помощника по всему бюро: отвечает по всем доскам, календарю и нормам РК, ищет в интернете и даёт ссылки на источники. Разговор Советника отдельный от ИИ на доске. Предлагать карточки умеет только ИИ на доске (кнопка «Спросить»).' },
   { title: 'Производственный календарь РК', path: '/prod/2026', text: 'Календарь Казахстана на 2025–2027 годы по Закону «О праздниках» и ТК РК: праздники, переносы выходных, пятидневка и шестидневка, норма часов 40/36/24 или своя, калькулятор рабочих дней и часов за период, нормы по месяцам, кварталам, полугодиям, ручные правки дней, печать. Сокращённых предпраздничных дней в РК нет.' },
   { title: 'Сообщения', path: '/', text: 'Личные сообщения между пользователями: меню → «Сообщения». Значок на логотипе показывает непрочитанные.' },
   { title: 'Профиль и вход', path: '/', text: 'Вход по нику и паролю. Профиль (аватар справа вверху): имя и должность видят все участники, смена пароля с проверкой текущего, выход. Ник — это логин, он не меняется. Без входа данные хранятся только на этом устройстве.' },
@@ -295,7 +297,10 @@ async function search_site(args: Record<string, unknown>) {
   return { query: q, results: res.length ? res : SITE_DOCS.map((d) => ({ title: d.title, path: d.path })) };
 }
 
-const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: Ctx) => Promise<unknown>> = { search_project, query_database, get_page_content, search_site, propose_cards };
+const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: Ctx) => Promise<unknown>> = {
+  search_project, query_database, get_page_content, search_site, propose_cards,
+  web_search: (a, ctx) => webSearch(a, ctx.web || {}), read_web_page: (a, ctx) => readWebPage(a, ctx.web || {}),
+};
 
 /** Выполнить вызов модели. Никогда не бросает: ошибка возвращается как { error } — модель сможет на неё ответить. */
 export async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<{ ok: boolean; output: unknown }> {

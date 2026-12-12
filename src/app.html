@@ -283,6 +283,7 @@ details[open] summary::before{transform:rotate(90deg)}
 .side{position:fixed;z-index:45;top:var(--side-top,150px);right:max(16px,calc((100vw - 1240px) / 2 + 8px));width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - var(--side-top,150px) - 16px);display:none;flex-direction:column;overflow:hidden;background:var(--glass-strong);box-shadow:0 24px 60px -20px rgba(0,0,0,.55)}
 .side.open{display:flex;animation:pop-in .22s var(--ease-out);transform-origin:top right}
 .side.open.out{animation:out-up .18s var(--ease-out) forwards}
+@media (min-width:981px){.side.adv{right:auto;left:var(--side-left,16px);transform-origin:top left}} /* Советник открывается под своей кнопкой */
 .side-body{overflow-y:auto;overscroll-behavior:contain;padding:14px;display:grid;gap:12px;align-content:start}
 .side-head{display:flex;align-items:center;gap:8px;padding:10px 10px 0 14px}
 .side-close{display:inline-flex;margin-left:auto}
@@ -700,7 +701,9 @@ html[data-theme="soft"] .skip{background:var(--sf-hi)}
 .mb-priv{display:flex;align-items:center;gap:8px;margin-top:14px;min-height:44px;cursor:pointer}
 .members .danger-text{color:var(--danger-text);margin-top:8px}
 .join-banner{flex-wrap:wrap}.join-banner>span{flex:1 1 220px}
-.pc-link{margin-top:14px}
+.home-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.adv-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.msg-text a{color:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 .pc-title{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
 .pc-sum{margin:10px 0 18px;color:var(--muted);font-size:14.5px}
 .pc-sum b{color:var(--text);font-variant-numeric:tabular-nums}
@@ -754,7 +757,7 @@ table.pc-tab{min-width:560px;font-variant-numeric:tabular-nums}
 .pc-notes a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media (max-width:640px){.pc-print{margin-left:0}.pc-out b{font-size:19px}}
 @media print{
-  .top,.skip,.ambient,.pc-tools,.pc-calc,.pc-link,.crumb,.pc-years,.toast,.menu{display:none!important}
+  .top,.skip,.ambient,.pc-tools,.pc-calc,.home-links,.crumb,.pc-years,.toast,.menu{display:none!important}
   html,body{background:#fff!important;color:#111!important}
   .glass,.lite{background:#fff!important;box-shadow:none!important;border:1px solid #ccc!important;backdrop-filter:none!important}
   .glass::before{display:none!important}
@@ -866,6 +869,7 @@ const QUICK = {
   street: ['Как делаем вывеску?', 'Чем мостим улицу?'],
   notes: ['Чем известковая штукатурка лучше акрила здесь?', 'Что можно менять в буферной зоне?'],
 };
+const QUICK_ADV = ['Что у меня горит на этой неделе?', 'Сколько рабочих дней до конца месяца?', 'Найди в интернете последние изменения в строительных нормах РК'];
 const AI_ERR = {
   guest: 'ИИ отвечает только после входа: он читает доски бюро от вашего имени. Пока — что нашлось в карточках этой доски.',
   not_configured: 'ИИ ещё не подключён: в Supabase нужно добавить секрет DEEPSEEK_API_KEY. Пока — что нашлось в карточках этой доски.',
@@ -877,7 +881,7 @@ const AI_ERR = {
   ai_busy: 'ИИ сейчас перегружен или упёрся в лимит запросов. Спросите через минуту.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
 };
-const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку', propose_cards: 'Составляю карточки' };
+const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку', propose_cards: 'Составляю карточки', web_search: 'Ищу в интернете', read_web_page: 'Читаю сайт' };
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
@@ -999,7 +1003,7 @@ function save() { keepDraft(); rec.changedAt = Date.now(); if (!saveTimer) saveT
 const flush = () => { if (saveTimer) persist(); if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; pushNow(true); } };
 addEventListener('pagehide', flush);
 addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (session) { pull(); chatPoll(); teamLoop(); } });
-document.addEventListener('input', (e) => { if (e.target.id === 'chat-in') { chat.draft = e.target.value; fitChatInput(e.target); } if (e.target.id === 'ai-q') { ui.ai.q = e.target.value; fitAskInput(e.target); } });
+document.addEventListener('input', (e) => { if (e.target.id === 'chat-in') { chat.draft = e.target.value; fitChatInput(e.target); } if (e.target.id === 'ai-q') { aiNow().q = e.target.value; fitAskInput(e.target); } });
 addEventListener('storage', (e) => { // синхронизация вкладок
   if (e.key === localKey()) { S = load(); render(); }
   if (e.key === 'regime-session') { session = (() => { try { return JSON.parse(e.newValue); } catch { return null; } })(); S = load(); render(); }
@@ -1738,7 +1742,7 @@ function commit(fn, region) { const r = fn(); save(); region ? refresh(region) :
 const ui = { mbPick: new Set(), mbDm: true,
   q: '',
   boardId: null, f: { q: '', who: '', late: false, guest: false },
-  side: 'ask', sideOpen: false, cal: null, star: null, renaming: null,
+  side: 'ask', sideOpen: false, adv: aiFresh(), cal: null, star: null, renaming: null,
   ai: { busy: false, q: '', answer: '', error: '', sources: [], found: [] },
 };
 // Маршрут храним в памяти: во встроенных превью (sandbox/srcdoc) история и переход по якорям запрещены
@@ -1800,8 +1804,8 @@ function renderUnsafe() {
   const focus = grabFocus(), scroll = grabScroll($app);
   const r = route();
   if (ui.auth) { ctx = null; draft = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
-  else if (r.prod) { ctx = null; draft = null; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
-  else if (r.home) { ctx = null; draft = null; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
+  else if (r.prod) { ctx = null; draft = null; ui.sideOpen = false; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
+  else if (r.home) { ctx = null; draft = null; if (ui.side !== 'adv') ui.sideOpen = false; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
   else {
     if (ui.boardId !== r.boardId) resetBoardUi(r.boardId);
     const b = boardById(r.boardId);
@@ -2179,9 +2183,11 @@ function homePage() {
       <h1 class="h1">${team ? 'Доски бюро' : 'Второй слой'}</h1>
       <label class="search glass">${icon('search', 20)}<span class="sr">Поиск</span>
         <input id="home-q" data-in="home-q" type="search" value="${esc(ui.q)}" placeholder="Поиск по доскам и карточкам" autocomplete="off" enterkeyhint="search"></label>
-      <a class="btn sm pc-link" href="#/prod/${pcClampYear(new Date().getFullYear())}">${icon('calendar', 16)} Производственный календарь РК</a>
+      <div class="home-links"><a class="btn sm" href="#/prod/${pcClampYear(new Date().getFullYear())}">${icon('calendar', 16)} Производственный календарь РК</a>
+        <button class="btn sm adv-btn" type="button" data-act="open-side" data-id="adv" aria-controls="side" aria-expanded="${ui.sideOpen}" aria-pressed="${ui.sideOpen}">${icon('spark', 16)} Советник</button></div>
     </section>${mySummary()}</div>
     <div id="home-body">${homeBody()}</div>
+    <aside id="side" class="side glass adv${ui.sideOpen ? ' open' : ''}"${ui.sideOpen ? ' data-enter="side"' : ''} aria-label="Советник">${sideHTML()}</aside>
   </main>`;
 }
 /** Сводка «Мои задачи»: карточки текущего пользователя на досках этого пространства. В «Личном» — все карточки. */
@@ -2540,12 +2546,14 @@ function sideSet(open, tab) {
   if (!open && ui.sideOpen && side) leave('#side', 220);
   ui.sideOpen = open; side?.classList.toggle('open', open);
   if (open && side) { // всплывает сразу под панелью фильтров, не закрывая её
-    side.style.setProperty('--side-top', `${Math.round(Math.max(80, (document.querySelector('.toolbar')?.getBoundingClientRect().bottom || 140) + 10))}px`);
+    const ab = document.querySelector('.adv-btn'); if (ab) side.style.setProperty('--side-left', `${Math.round(Math.max(16, Math.min(ab.getBoundingClientRect().left, innerWidth - 396)))}px`);
+    side.style.setProperty('--side-top', `${Math.round(Math.max(80, ((document.querySelector('.toolbar') || document.querySelector('.adv-btn'))?.getBoundingClientRect().bottom || 140) + 10))}px`);
     refresh('side'); adopt(side, 'side');
   }
   sideMark();
 }
 function sideHTML() {
+  if (!ctx?.b) return advisorHTML();
   const { b } = ctx, files = S.files.filter((f) => f.boardId === b.id), a = ui.ai;
   const tabs = `<div class="side-head"><div class="seg" role="tablist">
       <button type="button" role="tab" data-act="side-tab" data-id="ask" aria-selected="${ui.side === 'ask'}">${icon('spark', 15)} Спросить</button>
@@ -2556,7 +2564,37 @@ function sideHTML() {
       `<li><button class="row" type="button" data-act="file" data-id="${f.id}"><span style="display:flex;gap:8px;align-items:center;min-width:0">${icon('file')}<span style="overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</span></span><span class="xs muted">${esc(f.kind.toUpperCase())} · ${esc(f.size)}</span></button></li>`).join('')}</ul>`
       : '<p class="empty">Файлов на этой доске нет.</p>'}</div>`;
   }
-  const msgs = a.msgs.map((m, i) => m.role === 'user'
+  const msgs = aiMsgsHTML(a);
+  return `${tabs}<div class="side-body" data-scroll="ai">
+    ${a.msgs.length ? `<div class="chat-ai" aria-live="polite">${msgs}</div>`
+      : `<p class="xs muted">${session ? 'ИИ читает доски, карточки, файлы и календарь бюро. Скрытые карточки ему не передаются. Он может предложить новые карточки из вашего текста — добавляете их вы сами.' : 'Войдите, чтобы спрашивать ИИ. Без входа ищу по карточкам этой доски.'}</p>
+    <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}
+      ${session && !readOnly() ? `<button type="button" class="ai-split" data-act="ai-split">${icon('plus', 15)} Разбить текст на задачи — надиктуйте или вставьте текст</button>` : ''}</div>`}
+  </div>
+  ${aiFootHTML(a, 'Вопрос или задачи для доски', 'Вопрос ИИ или текст с задачами')}`;
+}
+/** «Советник» на главной: тот же ИИ бюро со всеми правилами, без привязки к доске и с доступом в интернет. */
+function advisorHTML() {
+  const a = ui.adv;
+  return `<div class="side-head"><h2 class="adv-title">${icon('spark', 17)} Советник</h2>
+      <button class="btn ghost icon sm side-close" type="button" data-act="toggle-side" aria-label="Закрыть Советника">${icon('close')}</button></div>
+  <div class="side-body" data-scroll="ai">
+    ${a.msgs.length ? `<div class="chat-ai" aria-live="polite">${aiMsgsHTML(a)}</div>`
+      : `<p class="xs muted">${session ? 'Отвечает по всем доскам бюро, производственному календарю и нормам РК, ищет в интернете и даёт ссылки на источники. Скрытые карточки ему не передаются.' : 'Войдите, чтобы спрашивать Советника: он читает доски бюро от вашего имени.'}</p>
+    <div class="ai-q">${QUICK_ADV.map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+  </div>
+  ${aiFootHTML(a, 'Спросите Советника', 'Вопрос Советнику')}`;
+}
+function aiFootHTML(a, ph, label) {
+  return `<div class="side-foot">
+    <form class="inline ai-form" data-form="ask">${SpeechRec ? `<button class="btn icon ghost" id="ai-mic" type="button" data-act="ai-mic" aria-pressed="${!!dict}" aria-label="Диктовать">${icon('mic', 18)}</button>` : ''}<textarea class="field" id="ai-q" name="q" rows="1" enterkeyhint="enter" maxlength="6000" autocomplete="off" placeholder="${a.msgs.length ? 'Уточните или спросите ещё' : ph}" aria-label="${label}">${esc(a.q)}</textarea>
+      ${a.busy ? `<button class="btn icon" type="button" data-act="ai-stop" aria-label="Остановить ответ">${icon('close')}</button>`
+        : `<button class="btn primary icon" type="submit" aria-label="Спросить">${icon('spark')}</button>`}</form>
+    ${a.msgs.length && !a.busy ? '<button class="btn ghost sm" type="button" data-act="ai-new">Новый разговор</button>' : ''}
+  </div>`;
+}
+function aiMsgsHTML(a) {
+  return a.msgs.map((m, i) => m.role === 'user'
     ? `<div class="msg me" data-enter="m:${i}">${esc(m.text)}</div>`
     : `<div class="msg bot${i === a.msgs.length - 1 ? ' last' : ''}" data-enter="m:${i}">
         ${m.tools.length ? `<div class="msg-tools">${m.tools.map((t) => `<span class="tool-chip${t.ok === false ? ' bad' : ''}">${t.ok == null ? '<span class="spin"></span>' : icon(t.ok ? 'check' : 'close', 12)} ${esc(AI_TOOL[t.name] || t.name)}</span>`).join('')}</div>` : ''}
@@ -2566,18 +2604,6 @@ function sideHTML() {
         ${m.found?.length ? `<div><p class="small" style="font-weight:600;margin:6px 0 4px">Нашёл в карточках сам:</p><ul class="src">${m.found.map((c) =>
           `<li><button type="button" data-act="open-card" data-id="${c.id}">${icon('link', 15)} ${esc(c.title)}</button></li>`).join('')}</ul></div>` : ''}
       </div>`).join('');
-  return `${tabs}<div class="side-body" data-scroll="ai">
-    ${a.msgs.length ? `<div class="chat-ai" aria-live="polite">${msgs}</div>`
-      : `<p class="xs muted">${session ? 'ИИ читает доски, карточки, файлы и календарь бюро. Скрытые карточки ему не передаются. Он может предложить новые карточки из вашего текста — добавляете их вы сами.' : 'Войдите, чтобы спрашивать ИИ. Без входа ищу по карточкам этой доски.'}</p>
-    <div class="ai-q">${(QUICK[b.kind] || QUICK.board).map((q) => `<button type="button" data-act="ask" data-q="${esc(q)}">${esc(q)}</button>`).join('')}
-      ${session && !readOnly() ? `<button type="button" class="ai-split" data-act="ai-split">${icon('plus', 15)} Разбить текст на задачи — надиктуйте или вставьте текст</button>` : ''}</div>`}
-  </div>
-  <div class="side-foot">
-    <form class="inline ai-form" data-form="ask">${SpeechRec ? `<button class="btn icon ghost" id="ai-mic" type="button" data-act="ai-mic" aria-pressed="${!!dict}" aria-label="Диктовать">${icon('mic', 18)}</button>` : ''}<textarea class="field" id="ai-q" name="q" rows="1" enterkeyhint="enter" maxlength="6000" autocomplete="off" placeholder="${a.msgs.length ? 'Уточните или спросите ещё' : 'Вопрос или задачи для доски'}" aria-label="Вопрос ИИ или текст с задачами">${esc(a.q)}</textarea>
-      ${a.busy ? `<button class="btn icon" type="button" data-act="ai-stop" aria-label="Остановить ответ">${icon('close')}</button>`
-        : `<button class="btn primary icon" type="submit" aria-label="Спросить">${icon('spark')}</button>`}</form>
-    ${a.msgs.length && !a.busy ? '<button class="btn ghost sm" type="button" data-act="ai-new">Новый разговор</button>' : ''}
-  </div>`;
 }
 /** Карточки, предложенные ИИ: человек снимает лишнее и сам нажимает «Добавить». */
 function proposalHTML(P, i) {
@@ -2628,7 +2654,7 @@ function dictToggle() {
   const r = new SpeechRec(); r.lang = 'ru-RU'; r.continuous = true; r.interimResults = true;
   const base = t.value ? t.value.replace(/\s*$/, ' ') : ''; let fin = '';
   r.onresult = (e) => { let interim = ''; for (let k = e.resultIndex; k < e.results.length; k++) { const x = e.results[k]; if (x.isFinal) fin += x[0].transcript + ' '; else interim += x[0].transcript; }
-    const el = document.getElementById('ai-q'); if (el) { el.value = (base + fin + interim).slice(0, 6000); ui.ai.q = el.value; fitAskInput(el); } };
+    const el = document.getElementById('ai-q'); if (el) { el.value = (base + fin + interim).slice(0, 6000); aiNow().q = el.value; fitAskInput(el); } };
   r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Нет доступа к микрофону. Разрешите его в настройках браузера или используйте микрофон на клавиатуре.'); };
   r.onend = () => { dict = null; document.getElementById('ai-mic')?.setAttribute('aria-pressed', 'false'); };
   try { r.start(); dict = r; document.getElementById('ai-mic')?.setAttribute('aria-pressed', 'true'); } catch { dict = null; }
@@ -2650,11 +2676,16 @@ function localFind(q, b) {
 /** Маленький markdown: **жирный**, `код`, списки «- » и «1. » — остальное как текст. */
 function mdLite(t) {
   return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
-    .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ');
+    .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ')
+    // ссылки на источники: только http(s); текст уже экранирован, кавычек и угловых скобок в адресе нет
+    .replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)<>"]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$1</a>')
+    .replace(/(^|[\s(«])(https?:\/\/[^\s<>"«»]+?)(?=[.,;:!?)»]*(?:\s|$))/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer nofollow">$2</a>');
 }
 function aiFresh() { return { busy: false, q: '', msgs: [], ctrl: null }; }
+/** Текущий разговор: на доске — ИИ доски, на главной — «Советник» (свой разговор, не сбрасывается при переходах). */
+const aiNow = () => (ctx?.b ? ui.ai : ui.adv);
 /** Перерисовать панель, не потеряв то, что человек уже набирает в поле. */
-function aiRefresh() { const i = document.getElementById('ai-q'); if (i) ui.ai.q = i.value; refresh('side'); fitAskInput(); }
+function aiRefresh() { const i = document.getElementById('ai-q'); if (i) aiNow().q = i.value; refresh('side'); fitAskInput(); }
 function aiStop() { ui.ai?.ctrl?.abort(); }
 /** Последний ответ дописывается прямо в DOM — без перерисовки всей панели на каждый кусок текста. */
 function aiPaint(m) {
@@ -2678,22 +2709,26 @@ function aiPaint(m) {
 function aiScrollEnd() { const box = document.querySelector('#side .side-body'); if (box) box.scrollTop = box.scrollHeight; }
 /** Вопрос к ИИ через Edge Function ask (ключ провайдера только на сервере). Ответ приходит потоком SSE. */
 async function ask(q) {
-  q = String(q || '').trim().slice(0, 6000); const a = ui.ai, b = ctx?.b;
-  if (!q || a.busy || !b) return;
+  q = String(q || '').trim().slice(0, 6000); const a = aiNow(), b = ctx?.b;
+  if (!q || a.busy) return; // без доски — «Советник» (главная)
   // В историю — только удачные пары «вопрос → ответ», последние 10.
   const history = a.msgs.flatMap((m, i) => (m.role === 'assistant' && m.text.trim() && !m.error ? [a.msgs[i - 1], m] : []))
     .slice(-20).map((m) => ({ role: m.role, content: m.text.slice(0, 6000) }));
   const me = { role: 'user', text: q }, bot = { role: 'assistant', text: '', tools: [], error: '', found: [] };
   a.msgs.push(me, bot); a.q = ''; a.busy = true;
   refresh('side'); aiScrollEnd();
-  const fail = (code) => { bot.error = AI_ERR[code] || AI_ERR.provider; if (['guest', 'not_configured', 'provider', 'no_credits', 'bad_key'].includes(code)) bot.found = localFind(q, b); };
+  const fail = (code) => {
+    bot.error = !b && code === 'guest' ? 'Советник отвечает только после входа: он читает доски бюро от вашего имени.'
+      : !b && code === 'not_configured' ? 'ИИ ещё не подключён: в Supabase нужно добавить секрет DEEPSEEK_API_KEY.' : AI_ERR[code] || AI_ERR.provider;
+    if (b && ['guest', 'not_configured', 'provider', 'no_credits', 'bad_key'].includes(code)) bot.found = localFind(q, b);
+  };
   try {
     if (!session) { fail('guest'); return; }
     if (session.expires_at * 1000 < Date.now() + 60e3) await refreshSession();
     a.ctrl = new AbortController();
     const res = await fetch(`${SB_URL}/functions/v1/ask`, { method: 'POST', signal: a.ctrl.signal,
       headers: { apikey: SB_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: q, history, path: `/b/${b.id}` }) });
+      body: JSON.stringify(b ? { message: q, history, path: `/b/${b.id}` } : { message: q, history, path: '/', mode: 'advisor' }) });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
       fail(res.status === 401 ? 'not_authenticated' : res.status === 429 ? 'rate_limited' : e.error === 'not_configured' ? 'not_configured' : 'provider'); return;
@@ -2708,10 +2743,10 @@ async function ask(q) {
         const block = buf.slice(0, k); buf = buf.slice(k + 2);
         const ev = block.match(/^event: (.+)$/m)?.[1], raw = block.match(/^data: (.*)$/m)?.[1];
         let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch { continue; }
-        if (ev === 'delta') { bot.text += d.text || ''; aiPaint(bot); }
-        else if (ev === 'tool') { bot.tools.push({ name: d.name, ok: null }); aiRefresh(); }
-        else if (ev === 'tool_result') { const t = bot.tools.find((x) => x.name === d.name && x.ok == null); if (t) t.ok = !!d.ok; aiRefresh(); }
-        else if (ev === 'proposal' && d.board_id === b.id && Array.isArray(d.cards)) { bot.proposal = { ...d, cards: d.cards.map((c) => ({ ...c, sel: true })), added: null }; aiRefresh(); }
+        if (ev === 'delta') { bot.text += d.text || ''; if (aiNow() === a) aiPaint(bot); }
+        else if (ev === 'tool') { bot.tools.push({ name: d.name, ok: null }); if (aiNow() === a) aiRefresh(); }
+        else if (ev === 'tool_result') { const t = bot.tools.find((x) => x.name === d.name && x.ok == null); if (t) t.ok = !!d.ok; if (aiNow() === a) aiRefresh(); }
+        else if (ev === 'proposal' && b && d.board_id === b.id && Array.isArray(d.cards)) { bot.proposal = { ...d, cards: d.cards.map((c) => ({ ...c, sel: true })), added: null }; if (aiNow() === a) aiRefresh(); }
         else if (ev === 'error') { ended = true; if (d.error !== 'aborted') fail(AI_ERR[d.error] ? d.error : 'provider'); }
         else if (ev === 'done') ended = true;
       }
@@ -2723,7 +2758,7 @@ async function ask(q) {
   } finally {
     if (a.ctrl?.signal.aborted && !bot.text) bot.error = 'Остановлено.';
     a.busy = false; a.ctrl = null;
-    if (ui.ai === a && ctx?.b === b) { aiRefresh(); aiScrollEnd(); }
+    if (aiNow() === a && ctx?.b === b) { aiRefresh(); aiScrollEnd(); }
   }
 }
 
@@ -3107,9 +3142,9 @@ const CLICK = {
     if (ui.sideOpen && ui.side === t) { sideSet(false); return; }
     sideSet(true, t);
     // На телефоне не ставим курсор в поле вопроса сразу: иначе клавиатура закрывает панель. Человек нажмёт на поле сам.
-    const kbFirst = t === 'ask' && matchMedia('(pointer:fine)').matches;
-    (kbFirst ? document.getElementById('ai-q') : document.querySelector('#side [role=tab][aria-selected="true"]'))?.focus({ preventScroll: true });
-    if (t === 'ask') aiScrollEnd();
+    const kbFirst = (t === 'ask' || t === 'adv') && matchMedia('(pointer:fine)').matches;
+    (kbFirst ? document.getElementById('ai-q') : document.querySelector('#side [role=tab][aria-selected="true"], #side .side-close'))?.focus({ preventScroll: true });
+    if (t === 'ask' || t === 'adv') aiScrollEnd();
   },
   'toggle-side': () => { const t = ui.side; sideSet(!ui.sideOpen); if (!ui.sideOpen) document.querySelector(`[data-act=open-side][data-id="${t}"]`)?.focus({ preventScroll: true }); },
   pc: () => { ui.menu = false; go(`#/prod/${pcClampYear(new Date().getFullYear())}`); document.getElementById('main')?.focus({ preventScroll: true }); },
@@ -3152,7 +3187,7 @@ const CLICK = {
   'prop-add': (el) => proposalAdd(+el.dataset.id),
   'prop-drop': (el) => { const P = ui.ai.msgs[+el.dataset.id]?.proposal; if (P) { P.dropped = true; aiRefresh(); } },
   'ai-split': () => { const t = document.getElementById('ai-q'); if (!t) return; if (!/^Разбей на задачи/i.test(t.value)) t.value = `Разбей на задачи: ${t.value}`; ui.ai.q = t.value; fitAskInput(t); t.focus(); t.setSelectionRange(t.value.length, t.value.length); },
-  'ai-new': () => { aiStop(); ui.ai = aiFresh(); refresh('side'); document.getElementById('ai-q')?.focus({ preventScroll: true }); },
+  'ai-new': () => { aiNow().ctrl?.abort(); if (ctx?.b) ui.ai = aiFresh(); else ui.adv = aiFresh(); refresh('side'); document.getElementById('ai-q')?.focus({ preventScroll: true }); },
   file: (el) => { const f = S.files.find((x) => x.id === el.dataset.id); if (f) go(href(ctx.b.id, ctx.view, f.cardId || ''), true); },
   label: (el) => { const c = curCard(), id = el.dataset.id; commit(() => A.updateCard(ctx.b, c.id, { labelIds: c.labelIds.includes(id) ? c.labelIds.filter((x) => x !== id) : [...c.labelIds, id] })); },
   'check-del': (el, e) => { e.preventDefault(); commit(() => A.removeCheck(curCard(), el.dataset.id)); },

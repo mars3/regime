@@ -3,11 +3,15 @@
 // Ключ DEEPSEEK_API_KEY живёт только в секретах Supabase Edge Functions и в браузер не попадает.
 // Провайдер меняется без правки кода: AI_BASE_URL, AI_MODEL, AI_API_KEY — любой сервис с OpenAI Responses API.
 import OpenAI from 'openai';
-import { BRIEF_PROMPT, SYSTEM_PROMPT } from './prompt.ts';
+import { ADVISOR_PROMPT, BRIEF_PROMPT, SYSTEM_PROMPT } from './prompt.ts';
 import { TOOLS, runTool, type Ctx } from './tools.ts';
+import { WEB_TOOLS } from './web.ts';
+// «Советник» (главная страница): все инструменты бюро, кроме предложения карточек (доски нет), плюс интернет.
+const ADVISOR_TOOLS = [...TOOLS.filter((t) => t.name !== 'propose_cards'), ...WEB_TOOLS];
 
 type Env = Record<string, string | undefined>;
 const MAX_ROUNDS = 6; // сколько раз подряд модель может звать инструменты, прежде чем обязана ответить
+const MAX_ROUNDS_ADVISOR = 8; // поиск → чтение страниц → ответ требует больше шагов
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
@@ -23,7 +27,8 @@ function readBody(b: unknown) {
     return { role: x.role as 'user' | 'assistant', content: x.content };
   });
   const path = typeof o.path === 'string' && /^\/[\w\-/%.]{0,190}$/.test(o.path) ? o.path : '/';
-  return { message, turns, path };
+  const mode = o.mode === 'advisor' ? 'advisor' as const : 'board' as const;
+  return { message, turns, path, mode };
 }
 
 export async function handle(req: Request, env: Env): Promise<Response> {
@@ -53,7 +58,8 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const logId = await slot.json();
 
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' }); // YYYY-MM-DD по Казахстану
-  const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today };
+  const advisor = body.mode === 'advisor';
+  const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today, web: { firecrawl: env.FIRECRAWL_API_KEY, tavily: env.TAVILY_API_KEY, brave: env.BRAVE_API_KEY } };
   const client = new OpenAI({ apiKey, baseURL: env.AI_BASE_URL || 'https://api.deepseek.com' });
   const model = env.AI_MODEL || 'deepseek-flash'; // усиленный режим: deepseek-v4-pro
   const effort = env.AI_REASONING_EFFORT || 'none'; // none — быстрый ответ без рассуждений; low | medium | high — с рассуждениями
@@ -66,16 +72,16 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
       // deno-lint-ignore no-explicit-any
       const input: any[] = [
-        { role: 'system', content: `${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
+        { role: 'system', content: `${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}${advisor ? `\n\n${ADVISOR_PROMPT}` : ''}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
         ...body.turns,
         { role: 'user', content: body.message },
       ];
       let status = 'ok', error: string | null = null;
       try {
         for (let round = 0; ; round++) {
-          const last = round >= MAX_ROUNDS;
+          const last = round >= (advisor ? MAX_ROUNDS_ADVISOR : MAX_ROUNDS);
           const res = await client.responses.create(
-            { model, input, tools: TOOLS, tool_choice: last ? 'none' : 'auto', reasoning: { effort }, stream: true, store: false },
+            { model, input, tools: advisor ? ADVISOR_TOOLS : TOOLS, tool_choice: last ? 'none' : 'auto', reasoning: { effort }, stream: true, store: false },
             { signal: req.signal },
           );
           // deno-lint-ignore no-explicit-any
