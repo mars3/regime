@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-etkzuzXaSRSq3nZG2k1DtgkriBYzyLqS6mYfKRhttG8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-QQ8iDchrMXQv3vr+u+pgMc1Ohr3LqfkkFAXkwrsulNw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -361,6 +361,7 @@ html.kb-open .sheet{top:calc(var(--vv-top,0px) + 8px);bottom:auto;height:calc(va
 .prog i{display:block;height:100%;background:var(--data);border-radius:inherit}
 .hidden-note{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:11.5px;color:var(--muted)}
 .addcol{width:260px;flex:none;padding:12px;border-radius:var(--r-lg);display:grid;gap:8px;border:1.5px dashed var(--glass-border);background:transparent;box-shadow:none}
+.card[hidden]{display:none!important}
 .col-empty{padding:18px 6px;text-align:center;font-size:12.5px;color:var(--faint)}
 .col-add{min-height:40px;border-radius:var(--r-sm);color:var(--muted);font-size:13.5px;font-weight:560;display:flex;align-items:center;justify-content:center;gap:6px}
 @media (hover:hover) and (pointer:fine){.col-add:hover{background:var(--glass-lite);color:var(--text)}}
@@ -1052,7 +1053,12 @@ function refreshSession() {
 }
 function setSync(v) { sync = v; const el = document.getElementById('acct'); if (el) el.outerHTML = acctHTML(); }
 /** Отправить состояние на сервер (с паузой, чтобы не слать каждое нажатие). */
-function push() { if (!session) return; setSync('saving'); clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = 0; pushNow(); }, 800); }
+// Пока человек печатает в поле, ждём паузу подольше: иначе доска уходит на сервер чуть ли не после каждого слова.
+const typing = () => document.activeElement?.matches?.('textarea, input:not([type=checkbox]):not([type=radio])');
+function push() { if (!session) return; setSync('saving'); clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = 0; pushNow(); }, typing() ? 1500 : 800); }
+/** Отправить отложенное сейчас (вышли из поля, закрыли карточку). */
+function pushSoon() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; pushNow(); } }
+document.addEventListener('focusout', (e) => { if (e.target.matches?.('textarea, input:not([type=checkbox]):not([type=radio])')) setTimeout(() => { if (!typing()) pushSoon(); }, 0); });
 async function pushNow(keepalive) {
   if (!session) return;
   if (!keepalive) teamSync();
@@ -1370,17 +1376,25 @@ async function teamSync() {
   team.busy = true; team.again = false;
   let changed = false;
   try {
-    const [got, dir] = await Promise.all([
-      sb('/rest/v1/team_boards?select=id,version,owner_id,data&order=created_at.desc'),
+    // Сначала только номера версий (несколько байт на доску), целиком — лишь доски, которые изменились.
+    const [heads, dir] = await Promise.all([
+      sb('/rest/v1/team_boards?select=id,version,owner_id&order=created_at.desc'),
       sb('/rest/v1/rpc/board_directory', { method: 'POST', body: {} }).catch((e) => { if (e.code === 'network') throw e; return null; }),
     ]);
-    const rows = got || [];
+    const need = (heads || []).filter((h) => !boardById(h.id) || team.base[h.id]?.version !== h.version).map((h) => h.id);
+    const full = new Map();
+    for (let i = 0; i < need.length; i += 40) {
+      const ids = need.slice(i, i + 40).map((id) => encodeURIComponent(`"${String(id).replace(/["\\]/g, '')}"`)).join(',');
+      for (const r of await sb(`/rest/v1/team_boards?select=id,version,owner_id,data&id=in.(${ids})`) || []) full.set(r.id, r);
+    }
+    const rows = (heads || []).map((h) => full.get(h.id) || h);
     if (Array.isArray(dir)) { const next = Object.fromEntries(dir.map((d) => [d.id, d])); if (canon(next) !== canon(team.dir)) { team.dir = next; changed = true; } }
     const remote = new Map(rows.map((r) => [r.id, r]));
     for (const r of rows) {
       const local = boardById(r.id), base = team.base[r.id];
+      if (base && base.version === r.version && local) { base.owner = r.owner_id; continue; }
+      if (!r.data) { team.again = true; continue; } // изменилась между двумя запросами — заберём на следующем круге
       if (!local) { S.boards.push(clone(r.data)); team.base[r.id] = teamRow(r); changed = true; continue; }
-      if (base && base.version === r.version) { base.owner = r.owner_id; continue; }
       const dirty = canon(local) !== canon(base ? base.data : r.data);
       replaceInPlace(local, clone(dirty ? merge3(base?.data, local, r.data) : r.data));
       team.base[r.id] = teamRow(r); changed = true;
@@ -1460,7 +1474,55 @@ function teamLoop() {
   clearTimeout(team.timer); team.timer = 0;
   if (!session) return;
   if (!document.hidden) teamSync();
-  team.timer = setTimeout(teamLoop, 6000);
+  rtStart();
+  // Пока открыт канал Realtime, сервер сам сообщает об изменениях — опрос остаётся редкой страховкой.
+  team.timer = setTimeout(teamLoop, rt.joined ? 60e3 : 6e3);
+}
+
+/* Realtime: при любом изменении общих досок сервер шлёт пустой сигнал «changed» в канал team-boards.
+   Получив его, сразу сверяем версии (teamSync). Сигнал не несёт данных — что можно читать, решает RLS. */
+const RT_TOPIC = 'realtime:team-boards';
+const rt = { ws: null, joined: false, joinRef: '', ref: 0, hb: 0, retry: 0, timer: 0, ping: 0, token: '' };
+function rtSend(topic, event, payload) {
+  if (rt.ws?.readyState !== 1) return '';
+  const ref = String(++rt.ref); rt.ws.send(JSON.stringify({ topic, event, payload, ref })); return ref;
+}
+function rtStop() {
+  clearInterval(rt.hb); clearTimeout(rt.timer); clearTimeout(rt.ping); rt.hb = rt.timer = rt.ping = 0; rt.joined = false;
+  const ws = rt.ws; rt.ws = null;
+  if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} }
+}
+function rtLost() {
+  const was = rt.joined; rtStop();
+  if (!session) return;
+  rt.timer = setTimeout(() => { rt.timer = 0; rtStart(); }, Math.min(30e3, 1e3 * 2 ** rt.retry++)); // 1, 2, 4 … 30 с
+  if (was) teamLoop(); // вернуться к частому опросу, пока канал не поднимется
+}
+function rtStart() {
+  if (!session || !SB_URL || rt.ws || rt.timer || typeof WebSocket !== 'function') return;
+  let ws;
+  try { ws = new WebSocket(`${SB_URL.replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(SB_KEY)}&vsn=1.0.0`); } catch { return; }
+  rt.ws = ws;
+  ws.onopen = () => {
+    rt.token = session?.access_token || '';
+    rt.joinRef = rtSend(RT_TOPIC, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: true }, access_token: rt.token });
+    rt.hb = setInterval(() => {
+      rtSend('phoenix', 'heartbeat', {});
+      if (session && session.access_token !== rt.token) { rt.token = session.access_token; rtSend(RT_TOPIC, 'access_token', { access_token: rt.token }); }
+    }, 25e3);
+  };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m?.topic !== RT_TOPIC) return;
+    if (m.event === 'phx_reply' && m.ref === rt.joinRef) {
+      if (m.payload?.status !== 'ok') return rtLost();
+      rt.joined = true; rt.retry = 0; teamLoop(); return;
+    }
+    if (m.event === 'phx_error' || m.event === 'phx_close' || m.event === 'system' && m.payload?.status === 'error') return rtLost();
+    // Одна правка может прийти пачкой сигналов — сверяемся один раз после короткой паузы.
+    if (m.event === 'broadcast') { clearTimeout(rt.ping); rt.ping = setTimeout(() => { rt.ping = 0; if (!document.hidden) teamSync(); }, 250); }
+  };
+  ws.onclose = ws.onerror = () => rtLost();
 }
 if (session) teamLoad();
 
@@ -1585,7 +1647,7 @@ async function signUp(nick, password) {
   await signIn(nick, password);
 }
 function signedOut(msg) {
-  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset(); clearTimeout(team.timer); team.base = {};
+  clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset(); clearTimeout(team.timer); team.base = {}; rtStop(); rt.retry = 0;
   S = load(); ui.auth = 'login'; go('#/', true); if (msg) toast(msg);
 }
 async function signOut() {
@@ -2262,10 +2324,30 @@ function boardPage() {
     ${g ? '' : `<button class="btn primary fab" type="button" data-act="new-card" aria-label="Новая карточка">${icon('plus', 24)}</button>`}
   </main>${sheetHTML()}`;
 }
+/* Поиск по доске. Перерисовка всей доски на каждую букву тормозит на больших досках (до 200 мс),
+   поэтому в канбане, нарисованном без поиска, неподходящие карточки просто прячем и пересчитываем счётчики колонок. */
+let qTimer = 0;
+function applyBoardQuery() {
+  if (!ctx?.b) return;
+  const root = document.querySelector('#view .kanban');
+  if (!root || ctx.renderedQ !== '' || (ctx.view || 'kanban') !== 'kanban') { refresh('view'); return; }
+  const cards = visibleCards(ctx.b, ui.f, iso()), ok = new Set(cards.map((c) => c.id));
+  ctx.cards = cards;
+  for (const el of root.querySelectorAll('.card[data-id]')) el.hidden = !ok.has(el.dataset.id);
+  for (const col of root.querySelectorAll('[data-col]')) {
+    const n = colCards(cards, col.dataset.col).length, cnt = col.querySelector('.count');
+    if (cnt) cnt.textContent = n;
+    const body = col.querySelector('.col-body'); if (!body) continue;
+    let empty = body.querySelector('.col-empty.q');
+    const hasCards = body.querySelector('.card[data-id]');
+    if (!n && hasCards && !empty) body.insertAdjacentHTML('beforeend', '<p class="col-empty q">ничего не найдено</p>');
+    else if (n && empty) empty.remove();
+  }
+}
 function viewHTML() {
   const { b, view } = ctx, today = iso();
   const cards = visibleCards(b, ui.f, today);
-  ctx.cards = cards;
+  ctx.cards = cards; ctx.renderedQ = ui.f.q.trim(); // с каким поиском нарисована доска — для быстрого фильтра
   const p = { b, cards, today, locked: readOnly() };
   switch (view) {
     case 'list': return listView(p);
@@ -2754,7 +2836,7 @@ const CLICK = {
   'menu-home': () => { ui.menu = false; go('#/'); },
   'open-card': (el) => { openCard(el.dataset.id); document.querySelector('.sheet')?.focus({ preventScroll: true }); },
   skip: () => document.getElementById('main')?.focus(),
-  'close-card': () => { leave('.scrim[data-enter="sheet-scrim"], .sheet:not(.chat)', 280); setView(ctx.view, ''); },
+  'close-card': () => { pushSoon(); leave('.scrim[data-enter="sheet-scrim"], .sheet:not(.chat)', 280); setView(ctx.view, ''); },
   'new-card': (el) => newCard(el.dataset.c),
   export: () => { exportJSON(); toast('Доска выгружена в JSON'); },
   'open-side': (el) => {
@@ -2921,8 +3003,8 @@ document.addEventListener('keydown', (e) => { // Enter в форме без кн
 let viewTimer = 0;
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.dataset.in === 'home-q') { ui.q = t.value; refresh('home-body'); }
-  else if (t.dataset.in === 'f-q') { ui.f.q = t.value; refresh('view'); }
+  if (t.dataset.in === 'home-q') { ui.q = t.value; clearTimeout(qTimer); qTimer = setTimeout(() => refresh('home-body'), 150); }
+  else if (t.dataset.in === 'f-q') { ui.f.q = t.value; clearTimeout(qTimer); qTimer = setTimeout(applyBoardQuery, 150); }
   else if (t.dataset.field === 'title' || t.dataset.field === 'body') {
     if (t.id === 'cf-title') { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' '); fitTitle(t); }
     // Текст сохраняем сразу, а фон обновляем с паузой — фокус и клавиатура не сбиваются
