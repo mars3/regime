@@ -39,6 +39,11 @@ module.exports = function fake() {
       const body = req.postData() ? JSON.parse(req.postData()) : null, q = Object.fromEntries(u.searchParams);
       if (path.endsWith('/client_errors')) { db.errors = db.errors || []; db.errors.push({ uid, auth: req.headers()['authorization'], prefer: req.headers()['prefer'], ...body }); return send(undefined, 201); }
       if (path.endsWith('/rpc/register')) return send({ nick });
+      if (path.endsWith('/consents')) { // журнал согласий; без записей — «согласие уже есть», если тест не просит иначе (db.needConsent)
+        db.consents = db.consents || new Map(); const list = db.consents.get(uid) || [];
+        if (m === 'POST') { list.push(body); db.consents.set(uid, list); return send(undefined, 201); }
+        const last = list[list.length - 1];
+        return send(last ? [last] : db.needConsent ? [] : [{ action: 'accept', version: db.consentV || '2026-12-13' }]); }
       if (path.endsWith('/auth/v1/user') && m === 'PUT') { db.calls.push(['pw', uid, body.password]); db.pw.set(uid, body.password); return send({ id: uid }); }
       if (path.endsWith('/auth/v1/token') && db.pw.has(uid) && body?.password !== db.pw.get(uid)) return send({ error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
       if (path.endsWith('/auth/v1/token')) return send({ access_token: 'tok-' + uid, refresh_token: 'r', expires_in: 3600, user: { id: uid, email: nick + '@users.regime.app', user_metadata: { nick } } });

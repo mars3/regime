@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-L1JQzCh50ucLObEvnxceR5xi8D6jzNG0eDszgxl2TF8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-C62OigAyV7hW3+jjsk8r0VL3fGdT1nqYcy1H9USh368='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -139,6 +139,18 @@ main:focus{outline:none}
 .auth-brand .brand-mark{width:40px;height:40px;border-radius:12px}
 .auth-seg{justify-self:center}
 .auth-card .lbl{display:grid;gap:6px}
+.legal-nav{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+.legal-nav [aria-current=page]{background:var(--tint);color:var(--on-tint)}
+.legal-doc{max-width:820px;padding:clamp(18px,4vw,34px);border-radius:var(--r-lg,28px);line-height:1.6;overflow-wrap:anywhere}
+.legal-doc h2{font-size:18px;margin:22px 0 6px}
+.legal-doc p{margin:0 0 10px}.legal-doc ul{margin:0 0 10px;padding-left:20px}.legal-doc li{margin:4px 0}
+.legal-doc a,.legal-foot a,.agree a,.consent-card a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.legal-t{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:14px}.legal-t th,.legal-t td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--hair)}
+.legal-t td:first-child{font-weight:650;overflow-wrap:anywhere;min-width:7em}
+mark.todo{background:#ffd54a;color:#222;border-radius:4px;padding:0 4px}
+.legal-foot{text-align:center;color:var(--muted);margin:0;line-height:1.7}
+.chk.agree{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;cursor:pointer}
+.chk.agree input{width:20px;height:20px;flex-shrink:0;margin:1px 0 0;accent-color:var(--tint)}
 .auth-err{color:var(--danger-text);font-size:14px;font-weight:400}
 .auth-card .btn.ghost{white-space:normal;line-height:1.3;color:var(--muted)}
 /* Buttons */
@@ -1675,7 +1687,7 @@ function ensureMe() {
     S.people = S.people.filter((x) => x.id !== ph);
   }
 }
-async function signIn(nick, password) {
+async function signIn(nick, password, fresh) {
   const n = normNick(nick);
   const t = await sb('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: n + NICK_DOMAIN, password } });
   const guest = clone(S);
@@ -1686,12 +1698,16 @@ async function signIn(nick, password) {
   ui.auth = null; store.del('regime-guest');
   ensureMe(); persist(); render();
   pull(); chatPoll(); teamLoop(); // синхронизация идёт в фоне: форма уже закрыта, ждать её не нужно
+  if (!fresh) consentCheck();
 }
 async function signUp(nick, password) {
   await sb('/rest/v1/rpc/register', { method: 'POST', auth: false, body: { p_nick: normNick(nick), p_password: password } });
-  await signIn(nick, password);
+  await signIn(nick, password, true);
+  // согласие дано галочкой при регистрации; не записалось (нет связи) — экран согласия спросит снова
+  try { await consentSave('accept'); } catch { ui.consent = true; render(); }
 }
 function signedOut(msg) {
+  ui.consent = false; ui.consentErr = ''; ui.consentBusy = false;
   clearTimeout(pushTimer); pushTimer = 0; setSession(null); sync = 'idle'; chatReset(); clearTimeout(team.timer); team.base = {}; rtStop(); rt.retry = 0; imgReset();
   S = load(); ui.auth = 'login'; go('#/', true); if (msg) toast(msg);
 }
@@ -1792,6 +1808,8 @@ const inFrame = (() => { try { return window.self !== window.top; } catch { retu
 let curHash = (() => { try { return location.hash; } catch { return ''; } })();
 function route() {
   const h = curHash.replace(/^#/, '');
+  const lm = h.match(/^\/legal(?:\/([a-z]+))?\/?$/);
+  if (lm) return { legal: legalDoc(lm[1]).id };
   const pm = h.match(/^\/prod(?:\/(\d{4}))?\/?$/);
   if (pm) return { prod: pcClampYear(Number(pm[1]) || new Date().getFullYear()) };
   const m = h.match(/^\/b\/([^?]+)(?:\?(.*))?$/);
@@ -1845,7 +1863,9 @@ function renderUnsafe() {
   motionBefore();
   const focus = grabFocus(), scroll = grabScroll($app);
   const r = route();
-  if (ui.auth) { ctx = null; draft = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
+  if (r.legal) { ctx = null; draft = null; ui.sideOpen = false; $app.innerHTML = (ui.auth || ui.consent ? '' : topBar()) + legalPage(r.legal); document.title = `${legalDoc(r.legal).title} · regime`; }
+  else if (ui.auth) { ctx = null; draft = null; $app.innerHTML = authPage(); document.title = 'Вход · regime'; }
+  else if (ui.consent) { ctx = null; draft = null; $app.innerHTML = consentGate(); document.title = 'Согласие · regime'; }
   else if (r.prod) { ctx = null; draft = null; ui.sideOpen = false; $app.innerHTML = topBar() + pcPage(r.prod); document.title = `Производственный календарь ${r.prod} · regime`; }
   else if (r.home) { ctx = null; draft = null; if (ui.side !== 'adv') ui.sideOpen = false; $app.innerHTML = topBar() + homePage(); document.title = 'regime'; }
   else {
@@ -1859,11 +1879,11 @@ function renderUnsafe() {
       document.title = `${b.title} · regime`;
     }
   }
-  if (ui.settings && !ui.auth) $app.insertAdjacentHTML('beforeend', settingsHTML());
+  if (ui.settings && !ui.auth && !ui.consent) $app.insertAdjacentHTML('beforeend', settingsHTML());
   if (ui.boardEdit && ctx && !ui.auth) $app.insertAdjacentHTML('beforeend', boardEditHTML());
   if (ui.members && ctx && !ui.auth) $app.insertAdjacentHTML('beforeend', membersHTML());
-  if (ui.profile && !ui.auth) $app.insertAdjacentHTML('beforeend', profileHTML());
-  if (chat.open && session && !ui.auth) $app.insertAdjacentHTML('beforeend', chatHTML());
+  if (ui.profile && !ui.auth && !ui.consent) $app.insertAdjacentHTML('beforeend', profileHTML());
+  if (chat.open && session && !ui.auth && !ui.consent) $app.insertAdjacentHTML('beforeend', chatHTML());
   putScroll($app, scroll); putFocus(focus); fitTitle(); fitChatInput(); motion();
   const af = $app.querySelector('[data-autofocus]'); if (af && !focus) { af.focus(); af.select?.(); }
 }
@@ -2049,6 +2069,7 @@ function menuHTML() {
     ${item('pc', 'calendar', 'Производственный календарь', `aria-current="${!!route().prod}"`)}
     ${session ? item('chat', 'chat', `Сообщения${unreadTotal() ? `</span><span class="count">${unreadTotal()}` : ''}`) : ''}
     ${item('settings', 'sliders', 'Настройки')}
+    ${item('legal', 'file', 'Правовая информация', `aria-current="${!!route().legal}"`)}
     ${item('profile', 'user', session ? `Профиль · @${esc(session.nick)}` : 'Профиль')}
     ${session ? '' : item('login', 'user', 'Войти')}
   </nav>`;
@@ -2151,6 +2172,9 @@ function profileHTML() {
         ${pr.pwErr ? `<p class="auth-err" role="alert">${esc(pr.pwErr)}</p>` : ''}
         <div class="be-actions"><span style="flex:1"></span><button class="btn primary" type="submit" ${pr.busy ? 'disabled' : ''}>${pr.busy === 'pw' ? '<span class="spin"></span> Меняю…' : 'Сменить пароль'}</button></div>
       </form></details>
+    <details class="pf-pw"><summary>Персональные данные</summary>
+      <p class="xs muted">Вы дали согласие на обработку данных.</p>${legalLinks()}
+      <div class="be-actions"><button class="btn sm" type="button" data-act="consent-revoke">Отозвать согласие</button></div></details>
     <div class="be-actions pf-out"><button class="btn ghost" type="button" data-act="sign-out">${icon('user', 16)} Выйти из аккаунта</button>${SYNC_TXT[sync] ? `<span class="xs muted">${SYNC_TXT[sync]}</span>` : ''}</div>` : ''}
   </section>`;
 }
@@ -2168,6 +2192,122 @@ function acctHTML() {
   return `<button class="acct" id="acct" type="button" data-act="account" title="@${esc(n)}${SYNC_TXT[sync] ? ' · ' + SYNC_TXT[sync] : ''}" aria-label="Аккаунт @${esc(n)}">
     <span class="ava" style="--h:${hue('u-' + session.user.id)}">${esc(person(`u-${session.user.id}`)?.initials || initialsOf(n))}</span><i class="sync ${sync}"></i></button>`;
 }
+/* ═════════════ Правовые документы ═════════════
+   Реквизиты владельца — в src/config.json (operator), build.py подставляет их сюда.
+   Меняете текст согласия по сути — поднимите CONSENT_V: при следующем входе каждого попросят согласиться заново. */
+const OP = {"name": "", "bin": "", "contact": ""} || {};
+const CONSENT_V = '2026-12-13', LEGAL_DATE = '13 декабря 2026 г.';
+const opField = (v, what) => (v ? esc(v) : `<mark class="todo">${what}</mark>`);
+const opName = () => opField(OP.name, 'наименование владельца сервиса');
+const opBin = () => opField(OP.bin, 'БИН или ИИН');
+const opContact = () => opField(OP.contact, 'адрес для обращений');
+const ZAN = (doc, art, label) => `<a href="https://zan.gov.kz/client/#!/doc/${doc}/rus/${art}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+const PD_LAW = 'Закона Республики Казахстан «О персональных данных и их защите»';
+const DATA_LIST = `<ul>
+  <li>ник (логин) и пароль — пароль хранится только в виде хэша, его не видит никто, включая владельца сервиса;</li>
+  <li>имя и должность, если вы их указали в профиле, — их видят все участники бюро;</li>
+  <li>то, что вы создаёте в приложении: доски, карточки, заметки, чек-листы, сроки, файлы и изображения в карточках;</li>
+  <li>личные сообщения другим пользователям;</li>
+  <li>вопросы к ИИ-ассистенту и Советнику, журнал вызванных ими инструментов, время и длительность ответа;</li>
+  <li>технический журнал ошибок: текст ошибки, раздел приложения, сведения о браузере;</li>
+  <li>сведения о согласии: версия документа, дата, сведения о браузере; IP-адрес и время запросов в журналах сервера.</li></ul>`;
+const PROCESSORS = `<ul>
+  <li><b>Supabase</b> — база данных, вход в аккаунт, хранение изображений. Сервер проекта — в Индии (регион Мумбаи).</li>
+  <li><b>DeepSeek</b> — модель ИИ (Китай). Получает ваш вопрос и данные досок, которые ассистент прочитал для ответа: названия, тексты карточек, имена ответственных. Карточки с отметкой «скрыть от ИИ» не передаются.</li>
+  <li><b>Firecrawl</b> — поиск в интернете для Советника (США). Получает только поисковый запрос; ассистенту велено не вписывать в запрос имена и детали проектов.</li></ul>`;
+const LEGAL = [
+  { id: 'consent', title: 'Согласие на обработку данных', body: () => `
+    <p>Регистрируясь в regime или нажимая «Даю согласие», вы свободно, своей волей и в своём интересе даёте согласие на сбор и обработку своих персональных данных на условиях ниже — по ${ZAN(72730, 167, 'статье 8')} ${PD_LAW}.</p>
+    <h2>1. Владелец и оператор</h2><p>${opName()}, БИН/ИИН ${opBin()}. Обращения: ${opContact()}.</p>
+    <h2>2. Субъект</h2><p>Владелец учётной записи regime. Фамилия и имя — в том объёме, в каком вы указали их в профиле; без них вас определяет ник.</p>
+    <h2>3. Какие данные</h2>${DATA_LIST}
+    <h2>4. Зачем</h2><p>Чтобы вы могли пользоваться regime: вести доски и карточки, работать вместе с участниками бюро, переписываться, получать ответы ИИ-ассистента, считать баллы, восстанавливать работу после сбоев.</p>
+    <h2>5. Действия с данными</h2><p>Сбор, запись, хранение, изменение, использование, показ участникам ваших досок, передача обработчикам из п. 6, блокирование, удаление.</p>
+    <h2>6. Передача третьим лицам и за границу</h2><p>Да. Данные передаются обработчикам, без которых сервис не работает:</p>${PROCESSORS}
+    <p>Это трансграничная передача (в Индию, Китай и США) — ${ZAN(72730, 349, 'ст. 16')} Закона. Давая согласие, вы соглашаетесь и на неё. Кроме того, ваше имя, должность и ник видят все участники бюро, а содержимое общих досок — их участники.</p>
+    <h2>7. Распространение в общедоступных источниках</h2><p>Нет. Данные не публикуются и не продаются, рекламы и трекеров в regime нет.</p>
+    <h2>8. Срок действия</h2><p>До удаления вашей учётной записи или до отзыва согласия.</p>
+    <h2>9. Отзыв согласия</h2><p>Профиль → «Отозвать согласие». После отзыва пользоваться аккаунтом нельзя, пока вы снова не дадите согласие. Чтобы удалить учётную запись и данные, напишите: ${opContact()}. Ваши права — в ${ZAN(72730, 482, 'статье 24')} Закона и в <a href="#/legal/privacy">Политике конфиденциальности</a>.</p>` },
+  { id: 'privacy', title: 'Политика конфиденциальности', body: () => `
+    <p>Как regime собирает, хранит и защищает персональные данные. Политика составлена по ${PD_LAW}.</p>
+    <h2>1. Кто отвечает за данные</h2><p>${opName()}, БИН/ИИН ${opBin()} — владелец и оператор. Вопросы и запросы о данных: ${opContact()}.</p>
+    <h2>2. Какие данные мы обрабатываем</h2>${DATA_LIST}
+    <p>Мы не собираем ИИН, документы, удостоверяющие личность, номера телефонов, адреса почты, геолокацию и биометрию. Не указывайте их в карточках без необходимости.</p>
+    <h2>3. Основание и цели</h2><p>Ваше <a href="#/legal/consent">согласие</a>. Цели — работа сервиса: доски, совместная работа, сообщения, ИИ-ассистент, баллы, исправление ошибок. Данные не используются для рекламы и не продаются.</p>
+    <h2>4. Кто видит ваши данные</h2><ul>
+      <li>Все участники бюро — ваш ник, имя, должность, баллы.</li>
+      <li>Участники общей доски — её карточки, заметки и файлы. Приватную доску видят только её участники.</li>
+      <li>Получатель — ваши личные сообщения ему. ИИ-ассистент их не читает.</li>
+      <li>ИИ-ассистент — только то, что видите вы, и только во время ответа на ваш вопрос, без карточек «скрыть от ИИ».</li>
+      <li>Обработчики (ниже) — в объёме, нужном для их работы.</li></ul>
+    <h2>5. Обработчики и передача за границу</h2>${PROCESSORS}
+    <h2>6. Сколько храним</h2><ul>
+      <li>Аккаунт, доски, сообщения, вопросы к ИИ — пока существует учётная запись.</li>
+      <li>Журнал ошибок — 30 дней, затем удаляется автоматически.</li>
+      <li>Записи о согласии — пока существует учётная запись: ими подтверждается, что согласие было дано.</li>
+      <li>Данные в режиме «без входа» хранятся только в вашем браузере и на сервер не отправляются.</li></ul>
+    <h2>7. Как защищаем</h2><ul>
+      <li>Соединение шифруется (HTTPS), пароли хранятся только в виде хэша bcrypt.</li>
+      <li>Доступ к строкам базы ограничен правилами: пользователь получает только свои данные и данные досок, где он участник.</li>
+      <li>Ключи ИИ и поиска хранятся на сервере и в браузер не попадают; страница загружает скрипты только из себя и обращается только к серверу regime.</li>
+      <li>Защита ИИ от подмены команд: команды для ИИ, спрятанные в карточках и на сайтах, вырезаются; ассистент открывает в интернете только найденные поиском страницы и официальные сайты РК.</li></ul>
+    <h2>8. Ваши права</h2><p>По ${ZAN(72730, 482, 'статье 24')} Закона вы вправе: знать, какие данные о вас есть, зачем и как долго они обрабатываются; требовать исправления, блокирования и удаления; отозвать согласие; защищать свои права, в том числе в суде. Имя, должность и пароль меняются в профиле; остальное — запросом на ${opContact()}.</p>
+    <h2>9. Изменения</h2><p>Новая редакция публикуется здесь. Если меняется суть согласия, приложение попросит подтвердить его заново.</p>` },
+  { id: 'cookies', title: 'Cookies', body: () => `
+    <p><b>regime не использует cookies</b>, рекламу, счётчики посещений и сторонние трекеры. Шрифты и иконки встроены в страницу, поэтому она не обращается к чужим серверам.</p>
+    <p>Чтобы приложение работало, оно хранит данные в памяти вашего браузера (localStorage и IndexedDB). Они не передаются никому, кроме сервера regime при синхронизации аккаунта:</p>
+    <table class="legal-t"><thead><tr><th>Что</th><th>Зачем</th></tr></thead><tbody>
+      <tr><td>regime-session</td><td>Ключ входа, чтобы не вводить пароль каждый раз. Удаляется при выходе.</td></tr>
+      <tr><td>Доски и карточки</td><td>Копия ваших данных: приложение открывается мгновенно и работает без сети.</td></tr>
+      <tr><td>regime-img (IndexedDB)</td><td>Копии изображений из карточек, чтобы не скачивать их повторно.</td></tr>
+      <tr><td>regime-theme, regime-pc</td><td>Выбранная тема и настройки производственного календаря.</td></tr>
+      <tr><td>regime-guest</td><td>Отметка, что вы работаете без входа.</td></tr></tbody></table>
+    <p>Это необходимо для работы сервиса, поэтому отдельного баннера нет. Удалить всё можно в настройках браузера: «Очистить данные сайта». Данные, ещё не отправленные на сервер, при этом пропадут.</p>` },
+  { id: 'copyright', title: 'Авторские права', body: () => `
+    <p>© ${opName()}, 2026. Программа regime, её дизайн, тексты интерфейса и справки охраняются авторским правом. Копировать, изменять и распространять их без разрешения правообладателя нельзя, кроме случаев, прямо разрешённых законом.</p>
+    <h2>Ваш контент</h2><p>Карточки, заметки, файлы и изображения принадлежат их авторам. Если они созданы по работе, имущественные права обычно принадлежат работодателю — ${ZAN(104305, 368, 'ст. 14')} Закона РК «Об авторском праве и смежных правах». Загружая контент, вы разрешаете regime хранить его, делать технические копии и показывать участникам доски — только для работы сервиса. Загружайте только то, на что у вас есть права.</p>
+    <h2>Ответы ИИ</h2><p>Тексты, созданные ИИ, охраняются авторским правом, только если в них есть творческий вклад человека — ${ZAN(217048, 323, 'ст. 23')} Закона РК «Об искусственном интеллекте». На ответы ассистента regime прав не заявляет. Ответы могут содержать ошибки — проверяйте их по первоисточникам.</p>
+    <h2>Законы и календарь</h2><p>Тексты законов и других официальных документов не являются объектами авторского права — ${ZAN(104305, 215, 'ст. 8')} того же Закона. Производственный календарь построен по Закону «О праздниках в Республике Казахстан» и Трудовому кодексу.</p>
+    <h2>Сторонние материалы</h2><p>Шрифт Play — Jonas Hecksher, лицензия SIL Open Font License 1.1.</p>
+    <h2>Нарушение прав</h2><p>Если в regime размещены материалы, нарушающие ваши права, напишите: ${opContact()}. Укажите, что именно нарушено и где это находится.</p>` },
+];
+const legalDoc = (id) => LEGAL.find((d) => d.id === id) || LEGAL[1];
+function legalPage(id) {
+  const d = legalDoc(id);
+  return `<main id="main" tabindex="-1" class="page legal" data-enter="p:legal">
+    <section class="hero"><a class="crumb" href="#/">${icon('back', 16)} ${ui.auth ? 'Ко входу' : 'Все доски'}</a>
+      <p class="eyebrow">Правовая информация · редакция от ${LEGAL_DATE}</p><h1 class="h1">${d.title}</h1></section>
+    <nav class="legal-nav" aria-label="Документы">${LEGAL.map((x) => `<a class="btn sm" href="#/legal/${x.id}" ${x.id === d.id ? 'aria-current="page"' : ''}>${x.title}</a>`).join('')}</nav>
+    <article class="legal-doc glass">${d.body()}</article>
+  </main>`;
+}
+const legalLinks = () => `<p class="legal-foot xs">${LEGAL.map((x) => `<a href="#/legal/${x.id}">${x.title}</a>`).join('<span aria-hidden="true"> · </span>')}</p>`;
+/** Экран согласия для аккаунтов без согласия текущей редакции (созданных раньше или после отзыва). */
+function consentGate() {
+  return `<main id="main" tabindex="-1" class="auth" data-enter="p:consent"><section class="auth-card glass consent-card" aria-labelledby="cg-h">
+    <div class="auth-brand"><span class="brand-mark">${icon('kanban', 20)}</span><h1 class="auth-h" id="cg-h">Согласие на обработку данных</h1></div>
+    <p class="small">Чтобы работать в regime, нужно ваше согласие на сбор и обработку персональных данных: ника, имени и должности, содержимого досок, сообщений и вопросов к ИИ.</p>
+    <p class="small">Данные хранятся на сервере в Индии, а вопросы к ИИ обрабатываются в Китае — это трансграничная передача. Данные не публикуются и не продаются.</p>
+    <p class="small"><a href="#/legal/consent">Полный текст согласия</a> · <a href="#/legal/privacy">Политика конфиденциальности</a></p>
+    ${ui.consentErr ? `<p class="auth-err" role="alert">${esc(ui.consentErr)}</p>` : ''}
+    <button class="btn primary" type="button" data-act="consent-yes" ${ui.consentBusy ? 'disabled' : ''}>${ui.consentBusy ? '<span class="spin"></span> Сохраняю…' : 'Даю согласие'}</button>
+    <button class="btn ghost sm" type="button" data-act="consent-no">Не согласен — выйти из аккаунта</button>
+  </section></main>`;
+}
+const CONSENT_Q = '/rest/v1/consents?select=action,version&doc=eq.personal_data&order=id.desc&limit=1';
+async function consentSave(action) {
+  await sb('/rest/v1/consents', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: { doc: 'personal_data', version: CONSENT_V, action, ua: navigator.userAgent.slice(0, 300) } });
+}
+/** Есть ли у аккаунта согласие текущей редакции. Нет связи — не мешаем работать: спросим при следующем запуске. */
+async function consentCheck() {
+  if (!session) return;
+  const uid = session.user.id;
+  try {
+    const r = await sb(CONSENT_Q);
+    const ok = r?.[0]?.action === 'accept' && r[0].version === CONSENT_V;
+    if (!ok && session?.user.id === uid) { ui.consent = true; render(); }
+  } catch { /* офлайн */ }
+}
 function authPage() {
   const up = ui.auth === 'signup', a = ui.authForm;
   return `<main id="main" tabindex="-1" class="auth" data-enter="p:auth"><form class="auth-card glass" data-form="auth" novalidate>
@@ -2178,10 +2318,12 @@ function authPage() {
     <label class="lbl">Ник<input class="field" id="au-nick" name="nick" enterkeyhint="next" value="${esc(a.nick)}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="25" placeholder="например, mars" required></label>
     <label class="lbl">Пароль<input class="field" id="au-pw" name="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" maxlength="72" placeholder="${up ? 'не короче 8 символов' : ''}" required></label>
     ${up ? `<label class="lbl">Пароль ещё раз<input class="field" id="au-pw2" name="pw2" type="password" autocomplete="new-password" maxlength="72" required></label>
-    <p class="xs muted">Ник: латиница, цифры, точка, _ или -. Почта не нужна — но и восстановить пароль без неё нельзя, запишите его.</p>` : ''}
+    <p class="xs muted">Ник: латиница, цифры, точка, _ или -. Почта не нужна — но и восстановить пароль без неё нельзя, запишите его.</p>
+    <label class="chk agree"><input type="checkbox" id="au-agree" name="agree" ${a.agree ? 'checked' : ''}><span>Даю <a href="#/legal/consent">согласие на сбор и обработку персональных данных</a>, в том числе на передачу за границу, и принимаю <a href="#/legal/privacy">Политику конфиденциальности</a></span></label>` : ''}
     ${a.err ? `<p class="auth-err" role="alert">${esc(a.err)}</p>` : ''}
     <button class="btn primary" type="submit" ${a.busy ? 'disabled' : ''}>${a.busy ? `<span class="spin"></span> ${up ? 'Создаю аккаунт…' : 'Вхожу…'}` : up ? 'Создать аккаунт' : 'Войти'}</button>
     <button class="btn ghost sm" type="button" data-act="guest">Работать без входа — только на этом устройстве</button>
+    ${legalLinks()}
   </form></main>`;
 }
 function meterHTML() {
@@ -3130,6 +3272,19 @@ function newCard(colId) {
 
 const CLICK = {
   'auth-tab': (el) => { ui.auth = el.dataset.id; ui.authForm.nick = document.getElementById('au-nick')?.value ?? ui.authForm.nick; ui.authForm.err = ''; render(); },
+  legal: () => { ui.menu = false; go('#/legal/privacy'); document.getElementById('main')?.focus({ preventScroll: true }); },
+  'consent-yes': async () => {
+    if (ui.consentBusy) return; ui.consentBusy = true; ui.consentErr = ''; render();
+    try { await consentSave('accept'); ui.consent = false; toast('Спасибо, согласие сохранено'); }
+    catch (e) { ui.consentErr = `Не удалось сохранить: ${e.message}`; }
+    finally { ui.consentBusy = false; render(); }
+  },
+  'consent-no': () => { signOut(); },
+  'consent-revoke': async () => {
+    if (!confirm('Отозвать согласие на обработку персональных данных? Вы выйдете из аккаунта и не сможете им пользоваться, пока снова не дадите согласие.')) return;
+    try { await consentSave('revoke'); ui.profile = null; await signOut(); toast('Согласие отозвано. Чтобы удалить аккаунт и данные, напишите владельцу сервиса'); }
+    catch (e) { toast(`Ошибка: согласие не отозвано — ${e.message}`); }
+  },
   guest: () => { store.set('regime-guest', '1'); ui.auth = null; render(); },
   login: () => { ui.menu = false; ui.auth = 'login'; render(); },
   account: () => CLICK.profile(),
@@ -3258,6 +3413,8 @@ const SUBMIT = {
     else if (up && (pw.length < 8 || pw.length > 72)) a.err = AUTH_ERR.bad_password;
     else if (!pw) a.err = 'Введите пароль';
     else if (up && pw !== f.pw2.value) a.err = 'Пароли не совпадают';
+    if (up) a.agree = f.agree.checked;
+    if (!a.err && up && !a.agree) a.err = 'Нужно согласие на обработку персональных данных — без него аккаунт создать нельзя';
     if (a.err) { render(); return; }
     a.busy = true; render();
     try { await (up ? signUp : signIn)(n, pw); a.busy = false; ui.authForm = { nick: '', err: '', busy: false }; toast(up ? `Аккаунт @${n} создан` : `Добро пожаловать, @${n}`); }
@@ -3573,7 +3730,7 @@ ui.authForm = { nick: '', err: '', busy: false };
 ui.auth = session || store.get('regime-guest') ? null : 'login';
 if (session) ensureMe();
 render();
-if (session) { pull(); chatPoll(); teamLoop(); }
+if (session) { pull(); chatPoll(); teamLoop(); consentCheck(); }
 </script>
 </body>
 </html>

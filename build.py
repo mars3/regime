@@ -29,7 +29,9 @@ def embed(m):
 fonts_css = re.sub(r'url\(([^)]+\.woff2)\)', embed, fonts_css)
 
 html = (root / 'src/app.html').read_text(encoding='utf-8')
-for mark, value in (('/*FONTS*/', fonts_css), ('/*SEED*/null', seed), ("/*SB_URL*/''", json.dumps(url)), ("/*SB_KEY*/''", json.dumps(key))):
+# Реквизиты владельца сервиса для правовых документов (src/config.json → operator: name, bin, contact)
+operator = json.dumps(cfg.get('operator') or {}, ensure_ascii=False).replace('</', '<\\/')
+for mark, value in (('/*FONTS*/', fonts_css), ('/*SEED*/null', seed), ('/*OPERATOR*/null', operator), ("/*SB_URL*/''", json.dumps(url)), ("/*SB_KEY*/''", json.dumps(key))):
     assert html.count(mark) == 1, mark
     html = html.replace(mark, value)
 # Политика безопасности контента: только наши встроенные скрипты (по хешу) и только сервер Supabase для сети
