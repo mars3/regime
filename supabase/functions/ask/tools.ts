@@ -189,7 +189,7 @@ async function query_database(args: Record<string, unknown>, ctx: Ctx) {
     case 'cards': {
       // без board_id — по всем доступным неархивным доскам
       const bs = p.board_id === undefined || p.board_id === null || p.board_id === '' ? ws.boards.filter((b) => !b.archived) : [board(ws, p.board_id)];
-      const col = optStr(p.column, 'column'), who = optStr(p.assignee, 'assignee'), status = optStr(p.status, 'status');
+      const col = optStr(p.column, 'column'), who = optStr(p.assignee, 'assignee')?.replace(/^@+/, ''), status = optStr(p.status, 'status');
       if (status && !['open', 'done', 'overdue', 'due_soon'].includes(status)) throw new Error('status: open, done, overdue или due_soon');
       const colOk = (b: Board) => new Set((b.columns || []).filter((x) => x.id === col || x.title.toLowerCase() === col!.toLowerCase()).map((x) => x.id));
       if (col && !bs.some((b) => colOk(b).size)) throw new Error(`колонка «${col}» не найдена; есть: ${[...new Set(bs.flatMap((b) => (b.columns || []).map((x) => x.title)))].join(', ')}`);

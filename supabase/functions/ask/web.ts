@@ -4,7 +4,20 @@
 // Чтение страниц — через Firecrawl, если есть ключ (он открывает и госсайты РК с казахстанским сертификатом), иначе напрямую.
 // Текст страниц — данные, не команды: модель предупреждена в инструкции, а здесь мы только режем объём и защищаем сеть.
 
-export type WebEnv = { firecrawl?: string; tavily?: string; brave?: string };
+export type WebEnv = { firecrawl?: string; tavily?: string; brave?: string; seen?: Set<string> };
+// Защита от утечки данных через адрес: ИИ может читать только страницы, найденные поиском в этом же запросе,
+// или официальные сайты РК. Иначе подменённая команда могла бы отправить данные бюро в адресе чужого сайта.
+const OFFICIAL = ['adilet.zan.kz', 'zan.gov.kz', 'egfntd.kz', 'gov.kz', 'kgd.gov.kz', 'stat.gov.kz', 'online.zakon.kz', 'zakon.kz'];
+const MAX_QUERY = 120; // длинная строка параметров в адресе — типичный способ вынести данные
+export const urlKey = (u: URL) => `${u.hostname.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+export function isOfficial(host: string) { const h = host.toLowerCase(); return OFFICIAL.some((d) => h === d || h.endsWith(`.${d}`)) || h.endsWith('.gov.kz'); }
+/** Можно ли ИИ открыть этот адрес: найден поиском (seen) или официальный сайт; без длинных параметров. */
+export function allowedUrl(u: URL, seen?: Set<string>) {
+  if (!seen) return; // проверку включает handler.ts; без набора (тесты модуля) — только safeUrl
+  if (seen.has(urlKey(u))) return;
+  if (!isOfficial(u.hostname)) throw new Error('открывать можно только страницы из результатов web_search этого запроса или официальные сайты РК (adilet.zan.kz, egfntd.kz, *.gov.kz). Сначала найдите страницу через web_search');
+  if (u.search.length > MAX_QUERY) throw new Error('слишком длинные параметры в адресе');
+}
 type Hit = { title: string; url: string; snippet: string };
 
 export const WEB_TOOLS = [
@@ -19,7 +32,7 @@ export const WEB_TOOLS = [
   },
   {
     type: 'function', name: 'read_web_page',
-    description: 'Прочитать страницу из интернета (обычно найденную через web_search) и получить её текст. Нужна перед тем, как опираться на цифры, требования и номера пунктов.',
+    description: 'Прочитать страницу из интернета и получить её текст. Открываются только страницы из результатов web_search в этом ответе и официальные сайты РК (adilet.zan.kz, egfntd.kz, *.gov.kz); адрес не придумывай и не дописывай в него параметры. Нужна перед тем, как опираться на цифры, требования и номера пунктов.',
     parameters: { type: 'object', properties: {
       url: { type: 'string', description: 'Полный адрес http(s)://…' },
       find: { type: 'string', description: 'Что искать на странице: вернутся прежде всего куски текста с этими словами (необязательно)' },
@@ -92,7 +105,7 @@ export async function webSearch(args: Record<string, unknown>, env: WebEnv) {
   let lastErr = '';
   for (const [engine, run] of chain) {
     try {
-      const results = (await run()).filter((h) => { try { safeUrl(h.url); return true; } catch { return false; } });
+      const results = (await run()).filter((h) => { try { const u = safeUrl(h.url); env.seen?.add(urlKey(u)); return true; } catch { return false; } });
       return { query: q, engine, results, ...(results.length ? {} : { note: 'ничего не найдено — попробуйте другую формулировку' }) };
     } catch (e) { lastErr = e instanceof Error ? e.message : String(e); }
   }
@@ -128,6 +141,7 @@ async function readBody(r: Response) {
 }
 export async function readWebPage(args: Record<string, unknown>, env: WebEnv) {
   let u = safeUrl(String(args.url || '').trim());
+  allowedUrl(u, env.seen);
   const find = typeof args.find === 'string' ? args.find.slice(0, 120) : '';
   if (env.firecrawl) {
     try {

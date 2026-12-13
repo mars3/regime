@@ -7,7 +7,7 @@
 <meta name="description" content="Проектная доска бюро: доски, карточки, сроки и связи.">
 <meta name="theme-color" content="#0c0f22">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-TjmNxw/yLuclV4E23nFeocdG+/rvYPuBEorhOzDCSaQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gxkTYK0NVAAR0tuK8w9e3dlXM31eWU1aph24LHrBC+g=' 'sha256-L1JQzCh50ucLObEvnxceR5xi8D6jzNG0eDszgxl2TF8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src https://aqkahreixgtmrsxjlyoq.supabase.co wss://aqkahreixgtmrsxjlyoq.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>/* тема до первой отрисовки, чтобы не мигала другая */try{var t=localStorage.getItem('regime-theme');if(t==='soft'){document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content='#e3eaf4';document.querySelector('meta[name=color-scheme]').content='light'}}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -992,10 +992,29 @@ function dropDemo(st) {
   if (!out.people.some((x) => x.id === out.meId)) { out.meId = SEED.meId; if (!out.people.some((x) => x.id === SEED.meId)) out.people.unshift(...clone(SEED.people)); }
   return out;
 }
+/* Защита от HTML-вставок через id: id карточек, колонок, меток, людей попадают в атрибуты разметки без экранирования.
+   Всё, что приходит с сервера, проверяется: id — только латиница, цифры, «_» и «-», до 64 символов (та же проверка стоит в базе). */
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function idsOk(x, d = 0) {
+  if (d > 40) return false;
+  if (Array.isArray(x)) return x.every((v) => v === null || typeof v !== 'object' || idsOk(v, d + 1));
+  if (!x || typeof x !== 'object') return true;
+  for (const [k, v] of Object.entries(x)) {
+    if ((k === 'id' || /Id$/.test(k)) && typeof v === 'string' && !ID_RE.test(v)) return false;
+    if (/Ids$/.test(k) && Array.isArray(v) && v.some((e) => typeof e === 'string' && !ID_RE.test(e))) return false;
+    if (v && typeof v === 'object' && !idsOk(v, d + 1)) return false;
+  }
+  return true;
+}
+/** Убрать из состояния доски, людей и файлы с недопустимыми id. */
+function cleanIds(st) {
+  for (const k of ['boards', 'people', 'files']) if (Array.isArray(st[k])) st[k] = st[k].filter((x) => { const good = idsOk(x); if (!good) console.warn('skipped item with unsafe id', k); return good; });
+  return st;
+}
 function load() {
   const p = readRec(localKey()) || (!session && readRec(OLD_KEY));
   rec = { changedAt: p?.changedAt || 0, syncedAt: p?.syncedAt || '' };
-  return p ? dropDemo({ ...clone(SEED), ...p.state }) : { ...clone(SEED), demoDropped: true };
+  return p ? dropDemo({ ...clone(SEED), ...cleanIds(p.state || {}) }) : { ...clone(SEED), demoDropped: true };
 }
 let S = load();
 if (demoJustDropped && readRec(localKey())) queueMicrotask(() => persist()); // очищенное сразу сохраняем
@@ -1108,7 +1127,7 @@ async function pull() {
     if (rec.changedAt) { await pushNow(); return; }         // здесь есть неотправленные изменения
     if (row.updated_at !== rec.syncedAt) {
       const keep = S.boards.filter(isTeam);
-      S = dropDemo({ ...clone(SEED), ...row.state }); rec.syncedAt = row.updated_at;
+      S = dropDemo({ ...clone(SEED), ...cleanIds(clone(row.state || {})) }); rec.syncedAt = row.updated_at;
       // общие доски живут в team_boards; из личной записи берём только старые, ещё не перенесённые
       const legacy = S.boards.filter((b) => isTeam(b) && !team.base[b.id] && !keep.some((k) => k.id === b.id));
       S.boards = [...S.boards.filter((b) => !isTeam(b)), ...keep, ...legacy];
@@ -1412,7 +1431,8 @@ async function teamSync() {
       const ids = need.slice(i, i + 40).map((id) => encodeURIComponent(`"${String(id).replace(/["\\]/g, '')}"`)).join(',');
       for (const r of await sb(`/rest/v1/team_boards?select=id,version,owner_id,data&id=in.(${ids})`) || []) full.set(r.id, r);
     }
-    const rows = (heads || []).map((h) => full.get(h.id) || h);
+    const rows = (heads || []).map((h) => full.get(h.id) || h)
+      .filter((r) => { const good = ID_RE.test(r.id) && (!r.data || idsOk(r.data)); if (!good) console.warn('team board skipped: unsafe id'); return good; });
     if (Array.isArray(dir)) { const next = Object.fromEntries(dir.map((d) => [d.id, d])); if (canon(next) !== canon(team.dir)) { team.dir = next; changed = true; } }
     const remote = new Map(rows.map((r) => [r.id, r]));
     for (const r of rows) {

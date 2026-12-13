@@ -17,3 +17,8 @@ const col = await run({ query: 'cards', params: { column: 'в работе' } })
 const bad = await run({ query: 'cards', params: { column: 'нетакой' } }); ok(!bad.ok, 'unknown column → error');
 const arch = fx.boards.filter((b) => b.archived).map((b) => b.title); ok(!all.output.cards.some((c) => arch.includes(c.board)), 'archived boards excluded');
 const hid = fx.boards.flatMap((b) => (b.cards||[]).filter((c) => c.hidden).map((c) => c.id)); ok(!all.output.cards.some((c) => hid.includes(c.card_id)), 'hidden cards excluded');
+// ник с «@» (модель часто пишет так) — находит того же участника, что и без «@»
+const pp = fx.people.find((x) => x.nick) || fx.people[0];
+const key = pp.nick || pp.name;
+const plain = await run({ query: 'cards', params: { assignee: key } }), at = await run({ query: 'cards', params: { assignee: '@' + key } });
+ok(plain.ok && at.ok && at.output.total === plain.output.total, `assignee "@${key}" = "${key}" (${at.ok ? at.output.total : JSON.stringify(at.output)})`);

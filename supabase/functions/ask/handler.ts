@@ -44,6 +44,12 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const who = await fetch(`${sbUrl}/auth/v1/user`, { headers: { apikey, Authorization: `Bearer ${jwt}` } });
   if (!who.ok) return json(401, { error: 'not_authenticated' });
   const user = await who.json();
+  // Ник — из таблицы profiles (его меняет только регистрация), а не из user_metadata: те поля пользователь правит сам.
+  let nick = 'unknown';
+  try {
+    const pr = await fetch(`${sbUrl}/rest/v1/profiles?select=nick&id=eq.${encodeURIComponent(user.id)}`, { headers: { apikey, Authorization: `Bearer ${jwt}` }, signal: AbortSignal.timeout(5e3) });
+    if (pr.ok) nick = String((await pr.json())?.[0]?.nick || 'unknown').replace(/[^a-z0-9_.-]/gi, '').slice(0, 24) || 'unknown';
+  } catch { /* без ника */ }
 
   let body;
   try { body = readBody(await req.json()); } catch (e) { return json(400, { error: 'bad_request', detail: e instanceof Error ? e.message : '' }); }
@@ -61,7 +67,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
 
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' }); // YYYY-MM-DD по Казахстану
   const advisor = body.mode === 'advisor';
-  const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today, web: { firecrawl: env.FIRECRAWL_API_KEY, tavily: env.TAVILY_API_KEY, brave: env.BRAVE_API_KEY } };
+  const ctx: Ctx = { sbUrl, apikey, jwt, path: body.path, today, web: { firecrawl: env.FIRECRAWL_API_KEY, tavily: env.TAVILY_API_KEY, brave: env.BRAVE_API_KEY, seen: new Set<string>() } };
   const client = new OpenAI({ apiKey, baseURL: env.AI_BASE_URL || 'https://api.deepseek.com' });
   const model = env.AI_MODEL || 'deepseek-flash'; // усиленный режим: deepseek-v4-pro
   const effort = env.AI_REASONING_EFFORT || 'none'; // none — быстрый ответ без рассуждений; low | medium | high — с рассуждениями
@@ -75,7 +81,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
       // deno-lint-ignore no-explicit-any
       const input: any[] = [
-        { role: 'system', content: `${canaryLine(canary)}\n\n${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}${advisor ? `\n\n${ADVISOR_PROMPT}` : ''}\n\nСегодня ${today}. Пользователь: @${String(user.user_metadata?.nick || 'unknown').replace(/[^a-z0-9_.-]/gi, '').slice(0, 24) || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
+        { role: 'system', content: `${canaryLine(canary)}\n\n${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}${advisor ? `\n\n${ADVISOR_PROMPT}` : ''}\n\nСегодня ${today}. Пользователь: @${nick}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
         ...body.turns,
         { role: 'user', content: body.message },
       ];
