@@ -880,8 +880,9 @@ const AI_ERR = {
   bad_key: 'DeepSeek не принял ключ. Проверьте секрет DEEPSEEK_API_KEY в Supabase.',
   ai_busy: 'ИИ сейчас перегружен или упёрся в лимит запросов. Спросите через минуту.',
   empty: 'Ответ пустой. Сформулируйте вопрос иначе.',
+  leak_blocked: 'Ответ остановлен защитой: похоже, ИИ пытались заставить выдать служебные инструкции. Переформулируйте вопрос.',
 };
-const AI_TOOL = { search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку', propose_cards: 'Составляю карточки', web_search: 'Ищу в интернете', read_web_page: 'Читаю сайт' };
+const AI_TOOL = { guard: 'Защита: вырезана команда из данных', search_project: 'Ищу в проекте', query_database: 'Смотрю данные бюро', get_page_content: 'Читаю страницу', search_site: 'Смотрю справку', propose_cards: 'Составляю карточки', web_search: 'Ищу в интернете', read_web_page: 'Читаю сайт' };
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
@@ -2597,7 +2598,7 @@ function aiMsgsHTML(a) {
   return a.msgs.map((m, i) => m.role === 'user'
     ? `<div class="msg me" data-enter="m:${i}">${esc(m.text)}</div>`
     : `<div class="msg bot${i === a.msgs.length - 1 ? ' last' : ''}" data-enter="m:${i}">
-        ${m.tools.length ? `<div class="msg-tools">${m.tools.map((t) => `<span class="tool-chip${t.ok === false ? ' bad' : ''}">${t.ok == null ? '<span class="spin"></span>' : icon(t.ok ? 'check' : 'close', 12)} ${esc(AI_TOOL[t.name] || t.name)}</span>`).join('')}</div>` : ''}
+        ${m.tools.length ? `<div class="msg-tools">${m.tools.map((t) => `<span class="tool-chip${t.ok === false ? ' bad' : ''}">${t.name === 'guard' ? icon('lock', 12) : t.ok == null ? '<span class="spin"></span>' : icon(t.ok ? 'check' : 'close', 12)} ${esc(AI_TOOL[t.name] || t.name)}</span>`).join('')}</div>` : ''}
         <div class="msg-text">${m.text ? mdLite(m.text) : (a.busy && i === a.msgs.length - 1 ? '<span class="muted">Думаю…</span>' : '')}</div>
         ${m.error ? `<p class="err">${esc(m.error)}</p>` : ''}
         ${m.proposal ? proposalHTML(m.proposal, i) : ''}
@@ -2745,6 +2746,7 @@ async function ask(q) {
         let d = {}; try { d = raw ? JSON.parse(raw) : {}; } catch { continue; }
         if (ev === 'delta') { bot.text += d.text || ''; if (aiNow() === a) aiPaint(bot); }
         else if (ev === 'tool') { bot.tools.push({ name: d.name, ok: null }); if (aiNow() === a) aiRefresh(); }
+        else if (ev === 'guard') { if (!bot.tools.some((t) => t.name === 'guard')) bot.tools.push({ name: 'guard', ok: false }); if (aiNow() === a) aiRefresh(); }
         else if (ev === 'tool_result') { const t = bot.tools.find((x) => x.name === d.name && x.ok == null); if (t) t.ok = !!d.ok; if (aiNow() === a) aiRefresh(); }
         else if (ev === 'proposal' && b && d.board_id === b.id && Array.isArray(d.cards)) { bot.proposal = { ...d, cards: d.cards.map((c) => ({ ...c, sel: true })), added: null }; if (aiNow() === a) aiRefresh(); }
         else if (ev === 'error') { ended = true; if (d.error !== 'aborted') fail(AI_ERR[d.error] ? d.error : 'provider'); }

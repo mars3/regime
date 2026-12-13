@@ -6,10 +6,12 @@ import OpenAI from 'openai';
 import { ADVISOR_PROMPT, BRIEF_PROMPT, SYSTEM_PROMPT } from './prompt.ts';
 import { TOOLS, runTool, type Ctx } from './tools.ts';
 import { WEB_TOOLS } from './web.ts';
+import { CanaryStream, GUARD_WARNING, canaryLine, makeCanary, scrubOutput } from './guard.ts';
 // «Советник» (главная страница): все инструменты бюро, кроме предложения карточек (доски нет), плюс интернет.
 const ADVISOR_TOOLS = [...TOOLS.filter((t) => t.name !== 'propose_cards'), ...WEB_TOOLS];
 
 type Env = Record<string, string | undefined>;
+class LeakError extends Error { constructor() { super('canary_leak'); } }
 const MAX_ROUNDS = 6; // сколько раз подряд модель может звать инструменты, прежде чем обязана ответить
 const MAX_ROUNDS_ADVISOR = 8; // поиск → чтение страниц → ответ требует больше шагов
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -64,6 +66,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
   const model = env.AI_MODEL || 'deepseek-flash'; // усиленный режим: deepseek-v4-pro
   const effort = env.AI_REASONING_EFFORT || 'none'; // none — быстрый ответ без рассуждений; low | medium | high — с рассуждениями
   const started = Date.now(), toolLog: unknown[] = [];
+  const canary = makeCanary(); // тайная метка этого запроса (guard.ts)
 
   // 3. Поток ответа: event: delta | tool | tool_result | done | error
   const enc = new TextEncoder();
@@ -72,7 +75,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
       const send = (event: string, data: unknown) => { try { ctrl.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { /* клиент ушёл */ } };
       // deno-lint-ignore no-explicit-any
       const input: any[] = [
-        { role: 'system', content: `${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}${advisor ? `\n\n${ADVISOR_PROMPT}` : ''}\n\nСегодня ${today}. Пользователь: @${user.user_metadata?.nick || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
+        { role: 'system', content: `${canaryLine(canary)}\n\n${BRIEF_PROMPT}\n\n${SYSTEM_PROMPT}${advisor ? `\n\n${ADVISOR_PROMPT}` : ''}\n\nСегодня ${today}. Пользователь: @${String(user.user_metadata?.nick || 'unknown').replace(/[^a-z0-9_.-]/gi, '').slice(0, 24) || 'unknown'}. Открытая страница: ${body.path}\n\nНапоминание: отвечай кратко по разделу 0 — обычно 1–3 предложения.` },
         ...body.turns,
         { role: 'user', content: body.message },
       ];
@@ -86,18 +89,25 @@ export async function handle(req: Request, env: Env): Promise<Response> {
           );
           // deno-lint-ignore no-explicit-any
           const calls: any[] = [];
+          const out = new CanaryStream(canary, (text) => send('delta', { text }));
           for await (const ev of res) {
-            if (ev.type === 'response.output_text.delta') send('delta', { text: ev.delta });
+            if (ev.type === 'response.output_text.delta') { out.push(ev.delta); if (out.leaked) throw new LeakError(); }
             else if (ev.type === 'response.output_item.done' && ev.item.type === 'function_call') calls.push(ev.item);
             else if (ev.type === 'response.output_item.done' && ev.item.type === 'reasoning') input.push(ev.item); // в режиме рассуждений DeepSeek ждёт их обратно вместе с вызовами
             else if (ev.type === 'response.failed' || ev.type === 'error') throw new Error(('response' in ev && ev.response?.error?.message) || ('message' in ev && ev.message) || 'ai_failed');
           }
+          out.flush();
           if (!calls.length || last) break;
           // 4. Цикл инструментов: выполняем все вызовы раунда и возвращаем результаты модели
           for (const call of calls) {
+            if (String(call.arguments || '').includes(canary)) throw new LeakError(); // модель пытается вынести инструкцию через инструмент
             send('tool', { name: call.name, args: call.arguments });
-            const t0 = Date.now(), r = await runTool(call.name, call.arguments, ctx);
-            const entry = { name: call.name, args: call.arguments, ok: r.ok, ms: Date.now() - t0, ...(r.ok ? {} : { error: (r.output as { error: string }).error }) };
+            const t0 = Date.now(), raw = await runTool(call.name, call.arguments, ctx);
+            // Сигнальные фразы из данных вырезаются до того, как их увидит модель (guard.ts)
+            const clean = call.name === 'propose_cards' ? { value: raw.output, hits: 0 } : scrubOutput(raw.output);
+            const r = { ok: raw.ok, output: clean.hits && clean.value && typeof clean.value === 'object' && !Array.isArray(clean.value) ? { ...(clean.value as object), _guard: GUARD_WARNING } : clean.value };
+            if (clean.hits) send('guard', { name: call.name, hits: clean.hits });
+            const entry = { name: call.name, args: call.arguments, ok: r.ok, ms: Date.now() - t0, ...(clean.hits ? { guard: clean.hits } : {}), ...(r.ok ? {} : { error: (r.output as { error: string }).error }) };
             toolLog.push(entry); console.log(JSON.stringify({ ask: logId, user: user.id, tool: entry }));
             send('tool_result', { name: call.name, ok: r.ok });
             if (call.name === 'propose_cards' && r.ok) send('proposal', r.output); // список карточек — в браузер, на подтверждение
@@ -112,7 +122,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         // Коды DeepSeek: 401 — неверный ключ, 402 — нет баланса, 429 — лимит запросов, 503 — перегрузка
         // deno-lint-ignore no-explicit-any
         const st = (e as any)?.status;
-        send('error', { error: req.signal.aborted ? 'aborted' : st === 401 ? 'bad_key' : st === 402 ? 'no_credits' : st === 429 || st === 503 ? 'ai_busy' : 'ai_failed' });
+        send('error', { error: e instanceof LeakError ? 'leak_blocked' : req.signal.aborted ? 'aborted' : st === 401 ? 'bad_key' : st === 402 ? 'no_credits' : st === 429 || st === 503 ? 'ai_busy' : 'ai_failed' });
       } finally {
         await rpc('ai_finish', { p_id: logId, p_tools: toolLog, p_status: status, p_error: error, p_ms: Date.now() - started }).catch(() => {});
         try { ctrl.close(); } catch { /* уже закрыт */ }
