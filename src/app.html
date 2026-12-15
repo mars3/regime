@@ -364,6 +364,12 @@ html.kb-open .sheet{top:calc(var(--vv-top,0px) + 8px);bottom:auto;height:calc(va
 .imgs .up{position:absolute;left:6px;bottom:6px;padding:1px 6px;border-radius:8px;background:rgba(10,14,14,.55);color:#fff;font-size:11px}
 .img-add{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:8px}
 .sheet.drop{outline:2px dashed var(--data);outline-offset:-8px}
+.peek{position:fixed;z-index:110;margin:0;padding:8px;border-radius:var(--r-md,14px);pointer-events:none;box-shadow:var(--shadow);animation:peek-in .16s var(--ease-out)}
+.peek[hidden]{display:none}
+.peek img{display:block;border-radius:8px;object-fit:contain;background:var(--hair)}
+.peek figcaption{height:26px;line-height:26px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+@keyframes peek-in{from{opacity:0;transform:scale(.97)}}
+@media (prefers-reduced-motion: reduce){.peek{animation:none}}
 .lightbox{position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:rgba(6,8,8,.88);animation:fade .2s var(--ease-out);touch-action:pan-y pinch-zoom}
 .lightbox img{max-width:calc(100vw - 24px);max-height:calc(100dvh - 96px);object-fit:contain;border-radius:8px;user-select:none;-webkit-user-select:none}
 .lightbox .btn{position:absolute;color:#fff;background:rgba(10,14,14,.55);box-shadow:none}
@@ -1813,6 +1819,7 @@ const $app = document.getElementById('app');
 let ctx = null; // текущая доска, представление и отфильтрованные карточки
 
 function render() {
+  peekHide();
   try { renderUnsafe(); } catch (err) { report(err); }
 }
 /** Показать настоящую причину сбоя (во встроенном окне консоль видит лишь «Script error.»). */
@@ -3110,12 +3117,53 @@ async function imgAttach(list) {
   } finally { clearTimeout(slow); }
 }
 const imgKB = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1e3))} КБ`;
+/* Превью при наведении мышью на миниатюру: крупная картинка рядом, без клика.
+   Только там, где есть настоящий курсор (на телефоне наведения нет — там открывается по нажатию). */
+const peek = { t: 0, el: null, id: '' };
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+function peekHide() {
+  clearTimeout(peek.t); peek.t = 0; peek.id = '';
+  if (peek.el) peek.el.hidden = true;
+}
+function peekShow(th) {
+  const id = th.dataset.id, src = imgUrls.get(id), c = curCard(), im = c?.images?.find((x) => x.id === id);
+  if (!src || !im || !th.isConnected) return;
+  if (!peek.el) {
+    peek.el = document.createElement('figure'); peek.el.className = 'peek glass'; peek.el.setAttribute('aria-hidden', 'true');
+    peek.el.innerHTML = '<img alt=""><figcaption class="xs"></figcaption>'; document.body.append(peek.el);
+  }
+  const vw = innerWidth, vh = innerHeight, gap = 12, pad = 8, cap = 26;
+  const maxW = Math.min(520, vw * 0.5), maxH = Math.min(520, vh - 2 * gap - cap - 2 * pad);
+  const k = Math.min(maxW / (im.w || 1), maxH / (im.h || 1), 1), w = Math.round((im.w || 1) * k), hgt = Math.round((im.h || 1) * k);
+  const W = w + 2 * pad, H = hgt + 2 * pad + cap, r = th.getBoundingClientRect();
+  // справа от миниатюры, не влезает — слева, потом над/под ней; всегда в пределах окна
+  let x = r.right + gap, y = r.top + r.height / 2 - H / 2;
+  if (x + W > vw - gap) x = r.left - gap - W;
+  if (x < gap) { x = Math.min(Math.max(gap, r.left + r.width / 2 - W / 2), vw - gap - W); y = r.top - gap - H < gap ? r.bottom + gap : r.top - gap - H; }
+  y = Math.min(Math.max(gap, y), vh - gap - H);
+  const img = peek.el.firstChild;
+  img.src = src; img.width = w; img.height = hgt;
+  peek.el.lastChild.textContent = `${im.w}×${im.h} · ${imgKB(im.size)}`;
+  Object.assign(peek.el.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px` });
+  peek.el.hidden = false; peek.id = id;
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse' || !finePointer.matches) return;
+  const th = e.target.closest?.('.imgs .th'); if (!th || th.dataset.id === peek.id) return;
+  peekHide(); peek.t = setTimeout(() => peekShow(th), 280);
+});
+document.addEventListener('pointerout', (e) => {
+  const th = e.target.closest?.('.imgs .th'); if (th && !th.contains(e.relatedTarget)) peekHide();
+});
+for (const ev of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(ev, peekHide, { capture: true, passive: true });
+addEventListener('scroll', peekHide, { capture: true, passive: true });
+addEventListener('blur', peekHide);
 function imgsHTML(c, L) {
   const ims = c.images || [];
   if (L && !ims.length) return '';
   return `<div><h2>${icon('image', 17)} Изображения ${ims.length ? `<span class="count">${ims.length}</span>` : ''}</h2>
     ${ims.length ? `<ul class="imgs">${ims.map((im, i) => `<li data-enter="i:${esc(im.id)}" data-i="${esc(im.id)}">
-      <button class="th" type="button" data-act="img-open" data-id="${esc(im.id)}" aria-label="Открыть изображение ${i + 1} из ${ims.length}" title="${im.w}×${im.h} · ${imgKB(im.size)}">
+      <button class="th" type="button" data-act="img-open" data-id="${esc(im.id)}" aria-label="Открыть изображение ${i + 1} из ${ims.length}">
         <img data-img="${esc(im.id)}" alt="" width="${im.w | 0}" height="${im.h | 0}" decoding="async" ${imgUrls.has(im.id) ? `src="${imgUrls.get(im.id)}"` : ''}></button>
       ${!im.path && session ? '<span class="up" title="Ещё не загружено на сервер — загрузится, когда будет сеть">не отправлено</span>' : ''}
       ${L ? '' : `<button class="btn ghost icon sm x" type="button" data-act="img-del" data-id="${esc(im.id)}" aria-label="Удалить изображение ${i + 1}">${icon('close', 14)}</button>`}</li>`).join('')}</ul>` : ''}

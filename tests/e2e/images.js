@@ -52,6 +52,22 @@ const wait = (p, ms = 500) => p.waitForTimeout(ms);
   ok(await p.locator('.lightbox').count() === 0 && await p.locator('.sheet:not(.out)').count() === 1, 'Escape closes only the lightbox');
   ok(await p.evaluate(() => document.activeElement?.dataset.act === 'img-open'), 'focus returns to the thumbnail');
 
+  // 2б. Превью при наведении мышью
+  await p.mouse.move(5, 5); await wait(p, 100);
+  await p.hover('.imgs .th'); await wait(p, 120);
+  ok(!(await p.isVisible('.peek')), 'no preview before the delay');
+  await wait(p, 350);
+  const pk = await p.evaluate(() => { const e = document.querySelector('.peek'); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(), i = e.querySelector('img');
+    return { src: i.src.startsWith('blob:'), w: i.width, h: i.height, cap: e.textContent, inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
+  ok(pk && pk.src && pk.w > 88 && Math.abs(pk.w / pk.h - 4 / 3) < 0.02, 'hover shows a larger preview in proportion: ' + JSON.stringify(pk));
+  ok(pk && pk.inView && /1600×1200/.test(pk.cap), 'preview fits the window and shows the size');
+  ok(await p.evaluate(() => !document.querySelector('.imgs .th').title), 'no native tooltip on top of it');
+  await p.mouse.move(5, 5); await wait(p, 100);
+  ok(!(await p.isVisible('.peek')), 'preview hides when the mouse leaves');
+  await p.hover('.imgs .th'); await wait(p, 450); await p.click('.imgs .th'); await wait(p, 300);
+  ok(!(await p.isVisible('.peek')) && await p.locator('.lightbox').count() === 1, 'click hides the preview and opens the lightbox');
+  await p.keyboard.press('Escape'); await wait(p, 200);
+
   // 3. Без WebP — JPEG; прозрачность на белом
   const tpng = Buffer.from(await p.evaluate(async () => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const b = await new Promise((r) => cv.toBlob(r, 'image/png')); return [...new Uint8Array(await b.arrayBuffer())]; }));
   await p.evaluate(() => { webpOk = false; });
